@@ -1,6 +1,7 @@
 "use client";
 
-import { Database } from "lucide-react";
+import { ArrowRight, Database } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
@@ -8,6 +9,7 @@ import { BarChart } from "@/components/charts/bar-chart";
 import { ChartFigure } from "@/components/charts/chart-figure";
 import { LineChart } from "@/components/charts/line-chart";
 import { RamsarMap, type SiteColouring } from "@/components/maps/ramsar-map";
+import { siteIntros } from "@/config/site-intros";
 import type { ClimateDataset, ClimateThemeDef } from "@/lib/data/climate";
 import type { RamsarSitePoint } from "@/lib/data/ramsar";
 import { sequentialRamp } from "@/lib/maps/palette";
@@ -61,23 +63,73 @@ function Definition({
       </div>
       {dataset ? (
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-border pt-3 text-sm">
-          <dt className="text-muted-foreground">Source</dt>
-          <dd>{dataset.source}</dd>
           <dt className="text-muted-foreground">Baseline</dt>
           <dd>{dataset.baseline}</dd>
           <dt className="text-muted-foreground">Period</dt>
           <dd>
             {dataset.years[0]}–{dataset.years[dataset.years.length - 1]}
           </dd>
-          {dataset.updated ? (
-            <>
-              <dt className="text-muted-foreground">Updated</dt>
-              <dd>{dataset.updated}</dd>
-            </>
-          ) : null}
         </dl>
       ) : null}
     </div>
+  );
+}
+
+/** Photo and short introduction for the selected site, where one has been written. */
+function SiteIntroCard({ site }: { site: RamsarSitePoint }) {
+  const intro = siteIntros[site.id];
+  return (
+    <section
+      aria-labelledby="site-intro-title"
+      className={cn(
+        "overflow-hidden rounded-sm border border-border bg-card",
+        intro && "md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
+      )}
+    >
+      {intro ? (
+        // Photo keeps its own shape when stacked on small screens; beside the
+        // text it fills the full height of the card.
+        <div
+          className="relative aspect-(--intro-aspect) bg-muted md:aspect-auto md:min-h-64"
+          style={{ "--intro-aspect": intro.aspect ?? "3 / 2" } as React.CSSProperties}
+        >
+          <Image
+            key={intro.image}
+            src={intro.image}
+            alt={intro.alt}
+            fill
+            sizes="(min-width: 768px) 40vw, 100vw"
+            className="object-cover"
+          />
+          {intro.credit ? (
+            <span className="absolute right-0 bottom-0 max-w-full truncate bg-black/55 px-2 py-0.5 text-[11px] text-white">
+              Photo: {intro.credit}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="p-5 md:p-6 md:self-center">
+        <h2 id="site-intro-title" className="text-base font-bold text-foreground md:text-lg">
+          {site.name}
+        </h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {site.district ? `${site.district}, ` : ""}
+          {site.state} · Ramsar Site since {site.designationYear}
+        </p>
+        {intro ? (
+          <p className="mt-3 max-w-prose text-sm leading-relaxed text-foreground/85 md:text-[0.9375rem]">
+            {intro.description}
+          </p>
+        ) : null}
+        <Link
+          href={`/wetlands/${site.id}`}
+          className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+        >
+          Site profile
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      </div>
+    </section>
   );
 }
 
@@ -291,9 +343,11 @@ export function ClimateThemeView({
         <Definition theme={theme} dataset={dataset} />
       </div>
 
+      {selected ? <SiteIntroCard site={selected} /> : null}
+
       <div className="grid gap-5 lg:grid-cols-2">
         <ChartFigure
-          title={`${metric.label} — all-site average`}
+          title={`${metric.label}: all-site average`}
           subtitle={`Mean across Ramsar Sites with data, ${metric.unit}`}
           source={dataset.source}
           table={{
@@ -313,7 +367,7 @@ export function ClimateThemeView({
           title={selected ? selected.name : "Individual site"}
           subtitle={
             selected
-              ? `${metric.label}, ${metric.unit} — compared with the all-site average`
+              ? `${metric.label} (${metric.unit}) compared with the all-site average`
               : "Select a site on the map or from the list above"
           }
           source={dataset.source}
@@ -350,7 +404,7 @@ export function ClimateThemeView({
         </ChartFigure>
 
         <ChartFigure
-          title={`Highest ${metric.label.toLowerCase()} — top ${top.length} sites`}
+          title={`Highest ${metric.label.toLowerCase()}: top ${top.length} sites`}
           subtitle={`${metric.unit}, ${periodLabel}`}
           source={dataset.source}
           table={{

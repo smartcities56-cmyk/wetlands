@@ -6,9 +6,10 @@ dataset management.
 
 > **Status:** the public portal (Ramsar Site explorer, site profiles, analysis,
 > climate theme pages) and the administration area (sign-in, dataset upload,
-> validation and publishing) are working. Climate indicator values appear once
-> the project team uploads them; nothing is estimated. Water-quality
-> monitoring (Sentinel Hub) is not built yet.
+> validation and publishing) are working. All four climate themes show the
+> project team's datasets (1951–2025); nothing is estimated. Water-quality
+> monitoring (Sentinel Hub, Sentinel-2 L2A) is available for all 101 sites, and
+> the Datasets page offers the published data as CSV and JSON downloads.
 
 ## Repository layout
 
@@ -106,7 +107,7 @@ Security details: passwords are hashed with bcrypt; after
 `LOGIN_MAX_ATTEMPTS` (5) failed attempts the account is locked for
 `LOGIN_LOCKOUT_MINUTES` (15); the session token is kept in an httpOnly
 cookie and never reaches browser scripts. Set a strong random `JWT_SECRET`
-before deploying — the backend refuses to start in production without one.
+before deploying; the backend refuses to start in production without one.
 
 **Running it locally without Docker:** `backend/.env` can use
 `DATABASE_URL=sqlite:///./dev.db` (accounts and dataset history only). Start
@@ -120,19 +121,19 @@ Copy `frontend/.env.example` → `frontend/.env.local` and
 `backend/.env.example` → `backend/.env` and fill in real values before
 deploying. Never commit real secrets. Notably:
 
-- `COPERNICUS_CLIENT_ID` / `COPERNICUS_CLIENT_SECRET` — Copernicus Data
+- `COPERNICUS_CLIENT_ID` / `COPERNICUS_CLIENT_SECRET`: Copernicus Data
   Space / Sentinel Hub credentials (backend only; never exposed to the
   frontend).
-- `EARTH_ENGINE_PROJECT` — reserved for the future Google Earth Engine
+- `EARTH_ENGINE_PROJECT`: reserved for the future Google Earth Engine
   integration.
-- `S3_*` — S3-compatible object storage for uploaded/processed datasets.
-- `JWT_SECRET` — replace the development placeholder before deploying.
-- `INITIAL_ADMIN_USERNAME` / `INITIAL_ADMIN_PASSWORD` — first administrator
+- `S3_*`: S3-compatible object storage for uploaded/processed datasets.
+- `JWT_SECRET`: replace the development placeholder before deploying.
+- `INITIAL_ADMIN_USERNAME` / `INITIAL_ADMIN_PASSWORD`: first administrator
   (created only while there are no users; must be changed at first sign-in).
-- `CLIMATE_PUBLISH_DIR` (backend) and `CLIMATE_DATA_DIR` (frontend) — must
+- `CLIMATE_PUBLISH_DIR` (backend) and `CLIMATE_DATA_DIR` (frontend): must
   point at the same folder so published datasets appear on the site. Docker
   Compose shares it as the `climate_data` volume.
-- `API_URL` (frontend) — server-side backend address (`http://backend:8000` in
+- `API_URL` (frontend): server-side backend address (`http://backend:8000` in
   Docker).
 
 ## Tech stack

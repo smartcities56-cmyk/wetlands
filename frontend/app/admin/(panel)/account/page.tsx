@@ -4,7 +4,7 @@ import Link from "next/link";
 import { secondaryButton } from "@/components/admin/styles";
 import { requireAdmin } from "@/lib/auth/session";
 
-export const metadata: Metadata = { title: "Account — Administration" };
+export const metadata: Metadata = { title: "Account | Administration" };
 
 const ROLE_LABELS = {
   SUPER_ADMIN: "Administrator",

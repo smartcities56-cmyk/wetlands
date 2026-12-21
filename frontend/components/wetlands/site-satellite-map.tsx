@@ -10,7 +10,7 @@ const absolute = (path: string) => new URL(path, window.location.origin).href;
 
 /**
  * Close-up of one Ramsar Site on satellite imagery (Esri World Imagery,
- * imagery only — no labels or boundary lines are drawn over it).
+ * imagery only; no labels or boundary lines are drawn over it).
  */
 export function SiteSatelliteMap({
   latitude,

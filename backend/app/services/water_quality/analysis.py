@@ -1,42 +1,55 @@
-"""Water-quality analysis: the GEE map and chart workflows on Sentinel Hub.
+"""Water-quality analysis: the GEE map and time-series workflows on Sentinel Hub.
 
-wetland -> GEE ROI polygon -> Catalog (scene selection) -> Process API (map)
-                           -> Statistical API (time series)
+wetland -> ROI polygon -> Catalog (scene metadata) -> Process API (map composite)
+                       -> Statistical API (window means) -> gap filling (series)
 
 Every response carries a traceability block: wetland, ROI version, index and
 formula, reference collection, Sentinel Hub data type, date range, cloud rule,
-selected scene, spatial resolution/aggregation, known processing differences
-and warnings. Nothing here returns values that did not come from Sentinel Hub.
+spatial resolution/aggregation, known processing differences and warnings.
+Every series value comes from Sentinel Hub or from the GEE gap-filling rules
+applied to Sentinel Hub values; each point says which.
 """
 
 import base64
 import hashlib
 import json
-from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from collections.abc import Hashable
+from concurrent.futures import Executor, ThreadPoolExecutor
+from dataclasses import asdict, dataclass
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 
 from rasterio.errors import RasterioError
 
 from app.core.config import settings
-from app.processing.water_quality import methodology
+from app.processing.water_quality import gap_filling, methodology
 from app.processing.water_quality.indices import IndexDefinition
 from app.processing.water_quality.methodology import (
-    CHART_DOWNSAMPLING,
-    CHART_REDUCER,
-    CHART_SCALE_M,
+    DEFAULT_MAX_CLOUD_PERCENT,
+    DEFAULT_WINDOW,
     HARMONIZE_VALUES,
     INPUT_UNITS,
-    MAP_CLOUD_MASK_SCL_CLASSES,
+    MAP_MASK_SCL_CLASSES,
+    MAP_MAX_CLOUD_PROBABILITY,
+    MAP_MAX_SNOW_PROBABILITY,
     REFERENCE_COLLECTION,
+    SEARCH_HALF_WIDTH_DAYS,
+    SEASONAL_YEARS,
     SENTINEL_HUB_DATA_TYPE,
+    SERIES_DOWNSAMPLING,
+    SERIES_MASK_SCL_CLASSES,
+    SERIES_MAX_PARALLEL_REQUESTS,
+    SERIES_REDUCER,
+    WINDOWS,
+    WindowDefinition,
     differences_for,
 )
 from app.processing.water_quality.raster import colorize, encode_png, read_index_geotiff
 from app.schemas.water_quality import (
     CloudFilter,
+    CompositeRead,
     DateRange,
+    IndexClassRead,
     IndexDefinitionRead,
     IndexTrace,
     LegendEntryRead,
@@ -48,7 +61,10 @@ from app.schemas.water_quality import (
     RoiTrace,
     SceneRead,
     ScenesResponse,
+    SeriesSummary,
+    SeriesWindowRead,
     SpatialTrace,
+    StatusClassRead,
     TimeSeriesPoint,
     TimeSeriesResponse,
     Traceability,
@@ -59,7 +75,12 @@ from app.services.copernicus import catalog, process, statistics
 from app.services.copernicus.client import CopernicusClient
 from app.services.copernicus.errors import CopernicusError, CopernicusInvalidResponse
 from app.services.copernicus.evalscripts import map_evalscript, statistics_evalscript
-from app.services.copernicus.geometry import WEB_MERCATOR_EPSG, epsg_uri, to_lonlat
+from app.services.copernicus.geometry import (
+    WEB_MERCATOR_EPSG,
+    epsg_uri,
+    to_lonlat,
+    utm_epsg_for,
+)
 from app.services.result_cache import cache_key, get_result_cache
 from app.services.wetlands.boundaries import point_distance_m
 from app.services.wetlands.resolver import (
@@ -70,12 +91,12 @@ from app.services.wetlands.resolver import (
 )
 from app.services.wetlands.sites import RamsarSite, get_site
 
-SELECTION_RULE = (
-    "Least tile-level cloud cover (eo:cloud_cover < max_cloud_percent) among Sentinel-2 L2A "
-    "tiles intersecting the ROI in [start, end_exclusive); ties go to the earliest acquisition. "
-    "Reproduces GEE .sort('CLOUDY_PIXEL_PERCENTAGE', true).first()."
+COMPOSITE_RULE = (
+    "Every Sentinel-2 L2A tile intersecting the ROI in [start, end_exclusive) with tile cloud "
+    "cover below the threshold; clouds, cloud shadow, thin cirrus and snow masked per pixel; "
+    "each pixel shows its most recent valid observation. Reproduces GEE "
+    "buildIndexComposite (sort('system:time_start').mosaic())."
 )
-_SMALL_ROI_HA = 100.0  # one 1000 m x 1000 m pixel
 
 
 class WetlandNotFound(Exception):
@@ -95,8 +116,11 @@ class AnalysisRequest:
     site_id: int
     start: date
     end_exclusive: date
-    max_cloud_percent: float
+    # Map only: tile-level cloud threshold. The GEE series has no tile filter (None).
+    max_cloud_percent: float | None
     roi_source: RoiSource = "auto"
+    # Series only: a key of methodology.WINDOWS.
+    window: str = DEFAULT_WINDOW
 
 
 @dataclass(frozen=True)
@@ -131,6 +155,7 @@ def _result_key(
             "start": request.start.isoformat(),
             "end_exclusive": request.end_exclusive.isoformat(),
             "max_cloud_percent": request.max_cloud_percent,
+            "window": request.window,
             "roi_source": roi.source,
             "roi_version": roi.version,
             "roi_geometry_sha256": roi.geometry_sha256 or roi.version,
@@ -147,15 +172,32 @@ def index_read(index: IndexDefinition) -> IndexDefinitionRead:
     return IndexDefinitionRead(
         key=index.key.value,
         name=index.name,
+        menu=index.menu,
+        purpose=index.purpose,
         formula=index.formula,
         band_a=index.band_a,
         band_b=index.band_b,
+        band_note=index.band_note,
+        reference=index.reference,
         gee_expression=index.gee_expression,
         vis_min=index.vis_min,
         vis_max=index.vis_max,
         palette=list(index.palette),
         gee_palette=list(index.gee_palette),
         legend=[LegendEntryRead(label=e.label, color=e.color) for e in index.legend],
+        chart_color=index.chart_color,
+        status_title=index.status_title,
+        classes=[
+            IndexClassRead(
+                name=c.name,
+                max=None if c.max == float("inf") else c.max,
+                range=index.class_range(i),
+                color=c.color,
+                text=c.text,
+            )
+            for i, c in enumerate(index.classes)
+        ],
+        limits=index.limits,
     )
 
 
@@ -193,6 +235,16 @@ def _geometry_warnings(site: RamsarSite, roi: ResolvedRoi) -> list[str]:
     return warnings
 
 
+def _classes(values: tuple[int, ...]) -> str:
+    return ", ".join(map(str, values))
+
+
+def _max_cloud(request: AnalysisRequest) -> float:
+    if request.max_cloud_percent is None:
+        return DEFAULT_MAX_CLOUD_PERCENT
+    return request.max_cloud_percent
+
+
 def _traceability(
     kind: Literal["map", "timeseries"],
     site: RamsarSite,
@@ -201,28 +253,34 @@ def _traceability(
     request: AnalysisRequest,
     spatial: SpatialTrace,
     warnings: list[str],
-    selected: catalog.Scene | None = None,
 ) -> Traceability:
     if kind == "map":
-        api = "Catalog API (scene selection) + Process API"
+        api = "Catalog API (scene metadata) + Process API"
         cloud_filter = CloudFilter(
             property="eo:cloud_cover (tile level)",
-            rule=f"< {request.max_cloud_percent:g} (strict, as GEE)",
-            applied_by="Catalog API scene selection",
+            rule=f"< {_max_cloud(request):g} (strict, as GEE)",
+            applied_by="Catalog API scene count; Process API maxCloudCoverage (inclusive)",
         )
         cloud_handling = (
-            f"Sentinel-2 SCL classes {', '.join(map(str, MAP_CLOUD_MASK_SCL_CLASSES))} masked "
-            "(cloud medium probability, cloud high probability, thin cirrus). Migration "
-            "substitute for the GEE QA60 bits 10/11 mask; not identical to QA60."
+            f"Per-pixel mask: cloud probability (CLD) < {MAP_MAX_CLOUD_PROBABILITY} and snow "
+            f"probability (SNW) < {MAP_MAX_SNOW_PROBABILITY} kept; Sentinel-2 SCL classes "
+            f"{_classes(MAP_MASK_SCL_CLASSES)} (cloud shadow, thin cirrus) masked. Same rules "
+            "as the GEE MSK_CLDPRB / MSK_SNWPRB / SCL mask."
         )
     else:
-        api = "Statistical API (+ Catalog API for scene metadata)"
+        api = "Statistical API (+ Catalog API for scene counts)"
         cloud_filter = CloudFilter(
-            property="tile cloud cover (maxCloudCoverage)",
-            rule=f"<= {request.max_cloud_percent:g} (Sentinel Hub filter is inclusive)",
-            applied_by="Statistical API dataFilter",
+            property="none",
+            rule="all Sentinel-2 L2A tiles (no tile-level cloud filter, as GEE)",
+            applied_by="Statistical API",
         )
-        cloud_handling = "No cloud mask, as in the GEE charts."
+        cloud_handling = (
+            f"Per-pixel mask: Sentinel-2 SCL classes {_classes(SERIES_MASK_SCL_CLASSES)} (no "
+            "data, defective, cloud shadow, cloud medium/high probability, thin cirrus, snow) "
+            "removed; median of the valid pixels per window. Empty windows are filled in a "
+            f"fixed order: wider search (±{SEARCH_HALF_WIDTH_DAYS} days), interpolation, "
+            f"seasonal fill (previous {SEASONAL_YEARS} years), nearest copy."
+        )
     return Traceability(
         wetland=WetlandRef(ramsar_site_id=site.id, name=site.name),
         roi=RoiTrace(
@@ -253,7 +311,6 @@ def _traceability(
         date_range=DateRange(start=request.start, end_exclusive=request.end_exclusive),
         cloud_filter=cloud_filter,
         cloud_handling=cloud_handling,
-        selected_scene=_scene_read(selected) if selected else None,
         spatial=spatial,
         processing_differences=[
             ProcessingDifferenceRead(code=d.code, summary=d.summary) for d in differences_for(kind)
@@ -266,14 +323,13 @@ def _traceability(
 def list_scenes(client: CopernicusClient, request: AnalysisRequest) -> ScenesResponse:
     site, roi = _resolve(request.site_id, request.roi_source)
     scenes = catalog.search_scenes(client, roi.geometry, request.start, request.end_exclusive)
-    selected = catalog.select_least_cloudy(scenes, request.max_cloud_percent)
     return ScenesResponse(
         wetland=WetlandRef(ramsar_site_id=site.id, name=site.name),
         date_range=DateRange(start=request.start, end_exclusive=request.end_exclusive),
-        max_cloud_percent=request.max_cloud_percent,
-        selection_rule=SELECTION_RULE,
+        max_cloud_percent=_max_cloud(request),
+        selection_rule=COMPOSITE_RULE,
         scenes=[_scene_read(s) for s in scenes],
-        selected_scene=_scene_read(selected) if selected else None,
+        selected_scene=None,
     )
 
 
@@ -289,17 +345,23 @@ def build_map(
         cached.traceability.result_cache = _cache_status("hit")
         return MapResult(response=cached, geotiff=cached_tif)
 
-    scenes = catalog.search_scenes(client, roi.geometry, request.start, request.end_exclusive)
-    selected = catalog.select_least_cloudy(scenes, request.max_cloud_percent)
-    if selected is None:
+    max_cloud = _max_cloud(request)
+    scenes = catalog.below_cloud_threshold(
+        catalog.search_scenes(client, roi.geometry, request.start, request.end_exclusive),
+        max_cloud,
+    )
+    if not scenes:
         raise NoScenes(
-            f"No Sentinel-2 L2A scene with cloud cover < {request.max_cloud_percent:g}% "
+            f"No Sentinel-2 L2A scene with cloud cover < {max_cloud:g}% "
             f"intersects the ROI between {request.start} and {request.end_exclusive} (exclusive)."
         )
 
     grid = process.raster_grid(roi.geometry)
     geotiff = process.fetch_index_geotiff(
-        client, process.build_map_request(index, roi.geometry, selected.acquired_at, grid)
+        client,
+        process.build_map_request(
+            index, roi.geometry, request.start, request.end_exclusive, max_cloud, grid
+        ),
     )
     try:
         raster = read_index_geotiff(geotiff)
@@ -310,18 +372,8 @@ def build_map(
     counts = raster.pixel_counts()
 
     warnings = _geometry_warnings(site, roi)
-    warnings.append(
-        "GEE reference behaviour for scenes dated 2022-01-25 to 2024-02-28 (QA60 masked in "
-        "COPERNICUS/S2_SR_HARMONIZED) is still being validated; this map applies the SCL "
-        "substitute for every date."
-    )
-    if selected.roi_coverage < 0.999:
-        warnings.append(
-            f"The selected tile covers {selected.roi_coverage:.0%} of the ROI. GEE would show "
-            "only that tile; Sentinel Hub also fills in other tiles of the same acquisition."
-        )
     if counts["valid"] == 0:
-        warnings.append("No valid index pixels in the ROI for the selected acquisition.")
+        warnings.append("No valid index pixels in the ROI for the composite period.")
 
     raster_epsg = raster.epsg or WEB_MERCATOR_EPSG
     west, south, east, north = raster.bounds
@@ -335,6 +387,14 @@ def build_map(
     response = MapResponse(
         wetland=WetlandRef(ramsar_site_id=site.id, name=site.name),
         index=index_read(index),
+        composite=CompositeRead(
+            start=request.start,
+            end_exclusive=request.end_exclusive,
+            scene_count=len(scenes),
+            first_acquired_at=scenes[0].acquired_at,
+            last_acquired_at=scenes[-1].acquired_at,
+            rule=COMPOSITE_RULE,
+        ),
         image=MapImage(
             media_type="image/png",
             data_uri="data:image/png;base64," + base64.b64encode(png).decode("ascii"),
@@ -362,10 +422,9 @@ def build_map(
             SpatialTrace(
                 request_crs=epsg_uri(raster_epsg),
                 resolution_m=grid.ground_resolution_m,
-                aggregation="none (per-pixel index of the selected acquisition)",
+                aggregation="none (per pixel: most recent valid observation in the period)",
             ),
             warnings,
-            selected,
         ),
     )
     ttl = settings.RESULT_CACHE_TTL_MAP_SECONDS
@@ -373,6 +432,55 @@ def build_map(
     cache.set(key + ":json", response.model_dump_json().encode("utf-8"), ttl)
     response.traceability.result_cache = _cache_status("miss")
     return MapResult(response=response, geotiff=geotiff)
+
+
+def _window_means[K: Hashable](
+    pool: Executor,
+    client: CopernicusClient,
+    index: IndexDefinition,
+    roi: ResolvedRoi,
+    spans: dict[K, tuple[date, date]],
+    scale: int,
+    errors: list[str],
+) -> dict[K, float | None]:
+    """GEE windowMean for each span (one Statistical API request each, run in parallel)."""
+    futures = {
+        k: pool.submit(statistics.window_mean, client, index, roi.geometry, a, b, scale)
+        for k, (a, b) in spans.items()
+    }
+    out: dict[K, float | None] = {}
+    for k, future in futures.items():
+        value, interval_errors = future.result()
+        out[k] = value
+        errors.extend(interval_errors)
+    return out
+
+
+def _scene_counts(scenes: list[catalog.Scene], windows: list[statistics.Window]) -> dict[date, int]:
+    """GEE raw.filterDate(a, b).size(): tiles intersecting the ROI per window."""
+    counts = {w.start: 0 for w in windows}
+    for scene in scenes:
+        moment = scene.acquired_at
+        for w in windows:
+            if w.start <= moment.date() < w.end:
+                counts[w.start] += 1
+                break
+    return counts
+
+
+def _point(row: gap_filling.Row) -> TimeSeriesPoint:
+    return TimeSeriesPoint(
+        window_start=row.start,
+        window_end=row.end - timedelta(days=1),
+        mid=datetime.fromtimestamp(row.mid_ms / 1000, tz=UTC),
+        value=row.value,
+        source=row.source,
+        scene_count=row.scenes,
+    )
+
+
+def _window_read(window: WindowDefinition) -> SeriesWindowRead:
+    return SeriesWindowRead(key=window.key, label=window.label, step=window.step, unit=window.unit)
 
 
 def build_time_series(
@@ -387,68 +495,114 @@ def build_time_series(
         cached.traceability.result_cache = _cache_status("hit")
         return cached
 
-    # Statistics and scene metadata are independent requests: run them together.
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        series_future = pool.submit(
-            statistics.fetch_time_series,
-            client,
-            index,
-            roi.geometry,
-            request.start,
-            request.end_exclusive,
-            request.max_cloud_percent,
-        )
-        scenes_future = pool.submit(
-            catalog.search_scenes, client, roi.geometry, request.start, request.end_exclusive
-        )
-        series = series_future.result()
-        scene_error: str | None = None
-        try:
-            scenes = scenes_future.result()
-        except CopernicusError as exc:
-            scenes, scene_error = [], str(exc)
-    # Tiles the statistics could include: Sentinel Hub maxCloudCoverage is inclusive.
-    by_day: dict[date, list[SceneRead]] = {}
-    for scene in scenes:
-        if scene.cloud_cover is None or scene.cloud_cover <= request.max_cloud_percent:
-            by_day.setdefault(scene.acquired_at.date(), []).append(_scene_read(scene))
+    window = WINDOWS[request.window]
+    windows = statistics.build_windows(request.start, request.end_exclusive, window)
+    scale = statistics.series_scale_m(roi.area_ha)
     warnings = _geometry_warnings(site, roi)
-    if scene_error:
-        warnings.append(
-            f"Scene metadata could not be retrieved from the Catalog API: {scene_error}"
+    interval_errors: list[str] = []
+    note: str | None = None
+
+    with ThreadPoolExecutor(max_workers=SERIES_MAX_PARALLEL_REQUESTS) as pool:
+        # Scene metadata is independent of the statistics: fetch it alongside.
+        scenes_future = pool.submit(
+            catalog.search_scenes, client, roi.geometry, windows[0].start, windows[-1].end
         )
-    else:
-        unmatched = sum(1 for o in series.observations if o.date not in by_day)
-        if unmatched:
-            warnings.append(
-                f"{unmatched} observation day(s) have no matching Catalog scene record."
+        # Step 1: own windows, about one year of windows per request.
+        chunk_futures = [
+            pool.submit(
+                statistics.fetch_interval_means,
+                client,
+                index,
+                roi.geometry,
+                chunk[0].start,
+                chunk[-1].end,
+                window.interval,
+                scale,
             )
-    if roi.area_ha < _SMALL_ROI_HA:
-        warnings.append(
-            f"The ROI ({roi.area_ha:g} ha) is smaller than one 1000 m pixel; the 1000 m mean "
-            "is dominated by surroundings and may differ strongly from GEE (difference X3)."
+            for chunk in statistics.window_chunks(windows)
+        ]
+        own: dict[date, float | None] = {}
+        for future in chunk_futures:
+            result = future.result()
+            own.update(result.means)
+            interval_errors.extend(result.interval_errors)
+
+        # Step 2: wider search, only for windows without an own value.
+        wide: dict[date, float | None] = {}
+        if SEARCH_HALF_WIDTH_DAYS > 0:
+            half = timedelta(days=SEARCH_HALF_WIDTH_DAYS)
+            wide = _window_means(
+                pool,
+                client,
+                index,
+                roi,
+                {
+                    w.start: (w.start - half, w.end + half)
+                    for w in windows
+                    if own.get(w.start) is None
+                },
+                scale,
+                interval_errors,
+            )
+
+        scene_counts: dict[date, int] | None
+        try:
+            scene_counts = _scene_counts(scenes_future.result(), windows)
+        except CopernicusError as exc:
+            scene_counts = None
+            warnings.append(f"Scene metadata could not be retrieved from the Catalog API: {exc}")
+
+        rows = gap_filling.init_rows(
+            [(w.start, w.end) for w in windows], own, wide, scene_counts, request.start
         )
-    warnings.extend(f"Sentinel Hub interval error — {e}" for e in series.interval_errors)
-    if not series.observations:
+        # Step 3.
+        gap_filling.interpolate_rows(rows)
+
+        # Step 4: the same windows of the previous years, only where still needed.
+        targets = gap_filling.seasonal_targets(rows)
+        if targets:
+            years = range(1, SEASONAL_YEARS + 1)
+            spans = {
+                (i, k): (
+                    gap_filling.minus_years(rows[i].start, k),
+                    gap_filling.minus_years(rows[i].end, k),
+                )
+                for i in targets
+                for k in years
+            }
+            try:
+                values = _window_means(pool, client, index, roi, spans, scale, interval_errors)
+            except CopernicusError as exc:
+                note = f"Seasonal fill unavailable ({exc}): nearest values were copied instead."
+            else:
+                gap_filling.apply_seasonal(
+                    rows, {i: [values[(i, k)] for k in years] for i in targets}
+                )
+
+    # Step 5, then the statistics over the period's windows.
+    gap_filling.copy_nearest(rows)
+    period = [r for r in rows if not r.lead]
+    summary = gap_filling.summarize(period)
+
+    warnings.extend(f"Sentinel Hub interval error: {e}" for e in interval_errors)
+    if note:
+        warnings.append(note)
+    if summary is None:
         warnings.append("Sentinel Hub returned no valid observations for this ROI and period.")
+    status = index.classify(summary.mean) if summary else None
 
     response = TimeSeriesResponse(
         wetland=WetlandRef(ramsar_site_id=site.id, name=site.name),
         index=index_read(index),
-        points=[
-            TimeSeriesPoint(
-                date=o.date,
-                mean=o.mean,
-                min=o.min,
-                max=o.max,
-                st_dev=o.st_dev,
-                valid_pixels=o.valid_pixels,
-                sample_count=o.sample_count,
-                scenes=by_day.get(o.date, []),
-            )
-            for o in series.observations
-        ],
-        days_without_valid_pixels=series.days_without_valid_pixels,
+        window=_window_read(window),
+        points=[_point(r) for r in period],
+        summary=SeriesSummary(**asdict(summary)) if summary else None,
+        status=StatusClassRead(
+            title=index.status_title, name=status.name, color=status.color, text=status.text
+        )
+        if status
+        else None,
+        note=note,
         traceability=_traceability(
             "timeseries",
             site,
@@ -456,20 +610,23 @@ def build_time_series(
             index,
             request,
             SpatialTrace(
-                request_crs=epsg_uri(series.crs_epsg),
-                resolution_m=CHART_SCALE_M,
+                request_crs=epsg_uri(utm_epsg_for(roi.geometry)),
+                resolution_m=float(scale),
                 aggregation=(
-                    f"{CHART_REDUCER} of valid pixels in the ROI per day; "
-                    f"{CHART_DOWNSAMPLING} downsampling to {CHART_SCALE_M:g} m"
+                    f"{SERIES_REDUCER} over the ROI of the per-pixel median of valid observations "
+                    f"in each {window.label.lower()} window; {SERIES_DOWNSAMPLING} resampling "
+                    f"to {scale} m"
                 ),
             ),
             warnings,
         ),
     )
-    cache.set(
-        key,
-        response.model_dump_json().encode("utf-8"),
-        settings.RESULT_CACHE_TTL_TIMESERIES_SECONDS,
-    )
+    # A series whose seasonal fill failed is a degraded result: do not keep it.
+    if note is None:
+        cache.set(
+            key,
+            response.model_dump_json().encode("utf-8"),
+            settings.RESULT_CACHE_TTL_TIMESERIES_SECONDS,
+        )
     response.traceability.result_cache = _cache_status("miss")
     return response

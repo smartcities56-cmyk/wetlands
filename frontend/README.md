@@ -1,4 +1,4 @@
-# Frontend — Indian Ramsar Wetlands Monitoring Portal
+# Frontend: Indian Ramsar Wetlands Monitoring Portal
 
 Next.js (App Router) + TypeScript + Tailwind CSS + shadcn/ui frontend.
 

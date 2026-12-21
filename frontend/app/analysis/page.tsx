@@ -204,10 +204,10 @@ export default async function AnalysisPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 tabular-nums">
-                      {span ? `${span[0]}–${span[1]}` : "—"}
+                      {span ? `${span[0]}–${span[1]}` : "n/a"}
                     </td>
                     <td className="px-4 py-3 tabular-nums">
-                      {loaded ? `${siteCount} of ${sites.length}` : "—"}
+                      {loaded ? `${siteCount} of ${sites.length}` : "n/a"}
                     </td>
                   </tr>
                 ))}

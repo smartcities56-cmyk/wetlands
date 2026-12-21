@@ -96,6 +96,14 @@ def test_cache_key_changes_with_every_parameter(chilika_roi):
             analysis.AnalysisRequest(2441, date(2023, 1, 1), date(2024, 1, 1), 100.0),
             roi,
         ),
+        analysis._result_key(
+            "timeseries",
+            ndwi,
+            analysis.AnalysisRequest(
+                229, date(2023, 1, 1), date(2024, 1, 1), 100.0, window="monthly"
+            ),
+            roi,
+        ),
     ]
     assert key == analysis._result_key("timeseries", ndwi, base, roi)  # deterministic
     assert len({key, *variants}) == 1 + len(variants)
@@ -124,7 +132,7 @@ def sentinel_hub():
 
 
 def test_identical_time_series_request_is_served_from_cache(client, chilika_roi, sentinel_hub):
-    url = "/api/v1/water-quality/229/NDCI/timeseries?start=2023-01-01&end=2025-01-01"
+    url = "/api/v1/water-quality/229/NDCI/timeseries?start=2024-03-01&end=2024-03-31"
     first = client.get(url).json()
     calls_after_first = {k: len(v) for k, v in sentinel_hub.requests.items()}
     second = client.get(url).json()
@@ -136,12 +144,12 @@ def test_identical_time_series_request_is_served_from_cache(client, chilika_roi,
 
     # Any parameter change is a different analysis: computed again.
     client.get(url.replace("NDCI", "NDTI"))
-    client.get(url + "&max_cloud=50")
-    assert len(sentinel_hub.requests["statistics"]) == calls_after_first["statistics"] + 4
+    client.get(url + "&window=monthly")
+    assert len(sentinel_hub.requests["catalog"]) == calls_after_first["catalog"] + 2
 
 
 def test_geotiff_download_reuses_the_map_raster(client, chilika_roi, sentinel_hub):
-    query = "?start=2022-11-01&end=2026-05-30&max_cloud=100"
+    query = "?start=2025-06-01&end=2026-10-31&max_cloud=100"
     shown = client.get(f"/api/v1/water-quality/229/NDMI/map{query}")
     assert shown.json()["traceability"]["result_cache"]["status"] == "miss"
     download = client.get(f"/api/v1/water-quality/229/NDMI/map.tif{query}")
@@ -151,11 +159,20 @@ def test_geotiff_download_reuses_the_map_raster(client, chilika_roi, sentinel_hu
     assert download.content[:4] in (b"II*\x00", b"MM\x00*")  # the GeoTIFF bytes themselves
 
 
-def test_scene_metadata_respects_cloud_threshold(client, chilika_roi, sentinel_hub):
-    # Catalog: tile at 0.4 % on 2024-03-10, another at 7 % on 2023-01-02 (FakeSentinelHub).
+def test_series_scene_counts_ignore_cloud_cover(client, chilika_roi, sentinel_hub):
+    # Catalog: tiles at 0.4 % on 2024-03-10 and at 7 % on 2023-01-02 (FakeSentinelHub).
     body = client.get(
-        "/api/v1/water-quality/229/NDWI/timeseries?start=2023-01-01&end=2025-01-01&max_cloud=0.5"
+        "/api/v1/water-quality/229/NDWI/timeseries?start=2022-12-29&end=2023-01-08"
     ).json()
-    by_date = {p["date"]: p for p in body["points"]}
-    assert [s["cloud_cover"] for s in by_date["2024-03-10"]["scenes"]] == [0.4]
+    assert [p["scene_count"] for p in body["points"]] == [1, 0]
     assert body["traceability"]["sentinel_hub_api"].startswith("Statistical API")
+
+
+def test_map_cloud_threshold_filters_composite_scenes(client, chilika_roi, sentinel_hub):
+    # 2023-01-02 at 7 % and 2024-03-10 at 0.4 %: only the clearer tile is below 5 %.
+    body = client.get(
+        "/api/v1/water-quality/229/NDWI/map?start=2023-01-01&end=2024-04-01&max_cloud=5"
+    ).json()
+    assert body["composite"]["scene_count"] == 1
+    data_filter = sentinel_hub.requests["process"][0]["input"]["data"][0]["dataFilter"]
+    assert data_filter["maxCloudCoverage"] == 5

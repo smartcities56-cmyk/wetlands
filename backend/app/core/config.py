@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -28,6 +28,16 @@ class Settings(BaseSettings):
     # PostgreSQL/PostGIS in deployment; sqlite:///./dev.db works for local
     # development without Docker (users + datasets tables only).
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/ramsar_wetlands"
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def _use_psycopg3_driver(cls, v: str) -> str:
+        # Neon/Render hand out postgres:// or postgresql:// URLs; SQLAlchemy would
+        # pick psycopg2 (not installed) for those, so pin the psycopg 3 driver.
+        for prefix in ("postgresql://", "postgres://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     # --- Redis / Celery ---
     REDIS_URL: str = "redis://localhost:6379/0"

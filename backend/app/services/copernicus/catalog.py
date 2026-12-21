@@ -1,12 +1,13 @@
-"""Catalog API: Sentinel-2 L2A scene search and GEE-style scene selection.
+"""Catalog API: Sentinel-2 L2A scene search and the GEE collection filters.
 
-Reproduces the GEE map's image choice:
+Reproduces the GEE image filters:
     collection.filterBounds(ROI).filterDate(start, end)
               .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', max))
-              .sort('CLOUDY_PIXEL_PERCENTAGE', true).first()
-Each Catalog item is one Sentinel-2 L2A tile, like a GEE granule. Cloud cover
-is the item's tile-level `eo:cloud_cover` (whether it equals GEE's
-CLOUDY_PIXEL_PERCENTAGE is a validation item).
+The scenes give the map composite's inputs and each series window's scene
+count; they do not select a single image. Each Catalog item is one Sentinel-2
+L2A tile, like a GEE granule. Cloud cover is the item's tile-level
+`eo:cloud_cover` (whether it equals GEE's CLOUDY_PIXEL_PERCENTAGE is a
+validation item).
 """
 
 import re
@@ -75,19 +76,13 @@ def search_scenes(
     return sorted(scenes, key=lambda s: (s.acquired_at, s.id))
 
 
-def select_least_cloudy(scenes: list[Scene], max_cloud_percent: float) -> Scene | None:
-    """GEE `.filter(lt(CLOUDY_PIXEL_PERCENTAGE, max)).sort(..., true).first()`.
+def below_cloud_threshold(scenes: list[Scene], max_cloud_percent: float) -> list[Scene]:
+    """GEE `.filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', max))`.
 
     Tiles without cloud metadata are excluded, as GEE metadata filters exclude
-    images missing the property. GEE breaks ties arbitrarily; here ties go to
-    the earliest acquisition, then the item id, so the choice is reproducible.
+    images missing the property.
     """
-    eligible = [
-        s for s in scenes if s.cloud_cover is not None and s.cloud_cover < max_cloud_percent
-    ]
-    if not eligible:
-        return None
-    return min(eligible, key=lambda s: (s.cloud_cover, s.acquired_at, s.id))
+    return [s for s in scenes if s.cloud_cover is not None and s.cloud_cover < max_cloud_percent]
 
 
 def _to_scene(feature: dict[str, Any], roi_lonlat: Geometry) -> Scene | None:

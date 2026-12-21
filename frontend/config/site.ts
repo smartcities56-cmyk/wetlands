@@ -45,7 +45,7 @@ export const adminNav: NavLink = { title: "Admin Login", href: "/admin/login" };
 /** Authoritative external references. Linked, never scraped. */
 export const referenceSources = {
   ramsarIndia: {
-    title: "Ramsar Convention — India country profile",
+    title: "Ramsar Convention: India country profile",
     href: "https://www.ramsar.org/country-profile/india",
   },
   wetlandsOfIndia: {

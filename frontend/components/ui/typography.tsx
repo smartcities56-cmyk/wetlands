@@ -24,7 +24,7 @@ function PageHeading({ className, ...props }: React.ComponentProps<"h1">) {
 
 /**
  * Institutional section title: restrained size with a short sedge-green rule
- * beneath — the portal's recurring heading marker. `as` keeps the heading
+ * beneath (the portal's recurring heading marker). `as` keeps the heading
  * level correct wherever it is used.
  */
 function SectionTitle({

@@ -27,11 +27,11 @@ Thresholds are application validation thresholds, not an official standard.
     "missing": 26
   },
   "imported": {
-    "present": 29,
-    "valid": 28,
-    "mapping_uncertain": 6,
+    "present": 30,
+    "valid": 30,
+    "mapping_uncertain": 0,
     "by_origin": {
-      "rsis_feature": 2,
+      "rsis_feature": 1,
       "rsis_feature_repaired_by_supplier": 2,
       "supplied_shapefile": 25
     }
@@ -43,17 +43,17 @@ Thresholds are application validation thresholds, not an official standard.
   },
   "water_quality_analysis": {
     "provided_roi": 72,
-    "imported_roi": 21,
+    "imported_roi": 29,
     "gee_roi": 0,
-    "unavailable": 8
+    "unavailable": 0
   },
   "combined": {
-    "at_least_one_usable": 93,
-    "none": 8,
+    "at_least_one_usable": 101,
+    "none": 0,
     "gee_verified_usable": 0,
     "official_verified": 58,
     "provided_valid": 72,
-    "imported_verified_usable": 22
+    "imported_verified_usable": 30
   }
 }
 ```
@@ -103,7 +103,7 @@ Thresholds are application validation thresholds, not an official standard.
 | 1212 | Sasthamkotta Lake | Kerala | projects/ee-ramsarwetlands5/assets/Sasthamkotta |
 | 1213 | Tsomoriri | Ladakh | projects/ee-ramsarwetlands5/assets/Tsomoriri_Lake_and_adjacent_marshes |
 | 1214 | Vembanad-Kol Wetland | Kerala | projects/ee-ramsarwetlands5/assets/Vembanad_Lake |
-| 1569 | Chandertal Wetland | Himachal Pradesh | — |
+| 1569 | Chandertal Wetland | Himachal Pradesh | |
 | 1570 | Hokera Wetland | Jammu and Kashmir | projects/ee-ramsarwetlands5/assets/hokera |
 | 1571 | Renuka Wetland | Himachal Pradesh | projects/ee-ramsarwetlands5/assets/renuka |
 | 1572 | Rudrasagar Lake | Tripura | projects/ee-ramsarwetlands5/assets/Rudrasagar_Lake |
@@ -182,21 +182,13 @@ No comparisons: no GEE ROI polygon has been exported yet.
 
 | Ramsar # | Site | Reason |
 |---|---|---|
-| 230 | Keoladeo National Park | provided: The provided ROI dataset has no polygon for this Ramsar site. imported: The imported ROI Keoladeo_National_Park_and_Ajan_Bande.zip exists but its mapping to Ramsar site 230 is uncertain: Archive name equals GEE asset 'Keoladeo_National_Park_and_Ajan_Bande'; that asset's mapping: No site number or area in the GEE description; asset name adds 'Ajan Bande', so the polygon may extend beyond the Ramsar site. gee: The polygon for GEE asset projects/ee-ramsarwetlands5/assets/Keoladeo_National_Park_and_Ajan_Bande has not been exported yet. |
-| 1207 | Deepor Beel | provided: The provided ROI dataset has no polygon for this Ramsar site. imported: The imported ROI Deepor_Beel_Bird_Sanctuary.zip exists but its mapping to Ramsar site 1207 is uncertain: Archive name equals GEE asset 'Deepor_Beel_Bird_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset names the Bird Sanctuary, whose boundary may differ from the Ramsar site. gee: The polygon for GEE asset projects/ee-ramsarwetlands5/assets/Deepor_Beel_Bird_Sanctuary has not been exported yet. |
-| 1208 | East Calcutta Wetlands | provided: The provided ROI dataset has no polygon for this Ramsar site. imported: The imported ROI east_kolkata.zip exists but its mapping to Ramsar site 1208 is uncertain: Archive name equals GEE asset 'east_kolkata'; that asset's mapping: No site number or area in the GEE description; identity from name/state only. gee: The polygon for GEE asset projects/ee-ramsarwetlands5/assets/east_kolkata has not been exported yet. |
-| 1209 | Kolleru Lake | provided: The provided ROI dataset has no polygon for this Ramsar site. imported: The imported ROI Kolleru_Lake_Wildlife_Sanctuary.zip exists but its mapping to Ramsar site 1209 is uncertain: Archive name equals GEE asset 'Kolleru_Lake_Wildlife_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset names the Wildlife Sanctuary, whose boundary may differ from the Ramsar site. gee: The polygon for GEE asset projects/ee-ramsarwetlands5/assets/Kolleru_Lake_Wildlife_Sanctuary has not been exported yet. |
-| 1210 | Point Calimere Wildlife and Bird Sanctuary | provided: The provided ROI dataset has no polygon for this Ramsar site. imported: The imported ROI Point_Calimere_Wildlife_Sanctuary.zip exists but its mapping to Ramsar site 1210 is uncertain: Archive name equals GEE asset 'Point_Calimere_Wildlife_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset says 'Wildlife Sanctuary', the Ramsar site is the 'Wildlife and Bird Sanctuary'. gee: The polygon for GEE asset projects/ee-ramsarwetlands5/assets/Point_Calimere_Wildlife_Sanctuary has not been exported yet. |
-| 1214 | Vembanad-Kol Wetland | provided: The provided ROI dataset has no polygon for this Ramsar site. imported: No imported ROI for this site. gee: The polygon for GEE asset projects/ee-ramsarwetlands5/assets/Vembanad_Lake has not been exported yet. |
-| 2078 | Nalsarovar | provided: The provided ROI dataset has no polygon for this Ramsar site. imported: The imported ROI Nalsarovar_Wildlife_Sanctuary.zip exists but its mapping to Ramsar site 2078 is uncertain: Archive name equals GEE asset 'Nalsarovar_Wildlife_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset names the Wildlife Sanctuary. gee: The polygon for GEE asset projects/ee-ramsarwetlands5/assets/Nalsarovar_Wildlife_Sanctuary has not been exported yet. |
-| 2548 | Kazhuveli Bird Sanctuary | provided: Invalid geometry: feature 0: Self-intersection[79.9082930171664 12.1697459264281] imported: Invalid geometry: feature 0: Self-intersection[79.9082929976065 12.1697459186164] gee: The GEE application has no ROI for this site. |
 
 ## Imported ROIs (team-supplied shapefiles)
 
 | Ramsar # | Site | Archive | Origin | Mapping | Status |
 |---|---|---|---|---|---|
 | 229 | Chilika Lake | `chilka.zip` | supplied_shapefile | verified | available |
-| 230 | Keoladeo National Park | `Keoladeo_National_Park_and_Ajan_Bande.zip` | supplied_shapefile | uncertain | available |
+| 230 | Keoladeo National Park | `Keoladeo_National_Park_and_Ajan_Bande.zip` | supplied_shapefile | verified | available |
 | 461 | Wular Lake | `Wular_Lake_and_associated_marshes.zip` | supplied_shapefile | verified | available |
 | 462 | Harike Lake | `Harike_Lake_Bird_Sanctuary.zip` | supplied_shapefile | verified | available |
 | 463 | Loktak Lake | `Loktak_Lake.zip` | supplied_shapefile | verified | available |
@@ -206,24 +198,25 @@ No comparisons: no GEE ROI polygon has been exported yet.
 | 1204 | Ashtamudi Wetland | `asthamudi.zip` | supplied_shapefile | verified | available |
 | 1205 | Bhitarkanika Mangroves | `Bhitarkanika_Wildlife_Sanctuary_and_National_Park.zip` | supplied_shapefile | verified | available |
 | 1206 | Bhoj Wetland | `Bhoj_wetland.zip` | supplied_shapefile | verified | available |
-| 1207 | Deepor Beel | `Deepor_Beel_Bird_Sanctuary.zip` | supplied_shapefile | uncertain | available |
-| 1208 | East Calcutta Wetlands | `east_kolkata.zip` | supplied_shapefile | uncertain | available |
-| 1209 | Kolleru Lake | `Kolleru_Lake_Wildlife_Sanctuary.zip` | supplied_shapefile | uncertain | available |
-| 1210 | Point Calimere Wildlife and Bird Sanctuary | `Point_Calimere_Wildlife_Sanctuary.zip` | supplied_shapefile | uncertain | available |
+| 1207 | Deepor Beel | `Deepor_Beel_Bird_Sanctuary.zip` | supplied_shapefile | verified | available |
+| 1208 | East Calcutta Wetlands | `east_kolkata.zip` | supplied_shapefile | verified | available |
+| 1209 | Kolleru Lake | `Kolleru_Lake_Wildlife_Sanctuary.zip` | supplied_shapefile | verified | available |
+| 1210 | Point Calimere Wildlife and Bird Sanctuary | `Point_Calimere_Wildlife_Sanctuary.zip` | supplied_shapefile | verified | available |
 | 1211 | Pong Dam Lake | `Pong_Dam_Lake_Wildlife_Sanctuary_(2).zip` | supplied_shapefile | verified | available |
 | 1212 | Sasthamkotta Lake | `Sasthamkotta.zip` | supplied_shapefile | verified | available |
 | 1213 | Tsomoriri | `Tsomoriri_Lake_and_adjacent_marshes.zip` | supplied_shapefile | verified | available |
+| 1214 | Vembanad-Kol Wetland | `Vembanad_Lake.geojson` | supplied_geojson | verified | available |
 | 1569 | Chandertal Wetland | `chandertal.zip` | supplied_shapefile | verified | available |
 | 1570 | Hokera Wetland | `hokera.zip` | supplied_shapefile | verified | available |
 | 1571 | Renuka Wetland | `renuka.zip` | supplied_shapefile | verified | available |
 | 1572 | Rudrasagar Lake | `Rudrasagar_Lake.zip` | supplied_shapefile | verified | available |
 | 1573 | Surinsar-Mansar Lakes | `Surinsar_Mansar.zip` | supplied_shapefile | verified | available |
 | 1574 | Upper Ganga River | `Upper_Ganga_River.zip` | supplied_shapefile | verified | available |
-| 2078 | Nalsarovar | `Nalsarovar_Wildlife_Sanctuary.zip` | supplied_shapefile | uncertain | available |
+| 2078 | Nalsarovar | `Nalsarovar_Wildlife_Sanctuary.zip` | supplied_shapefile | verified | available |
 | 2408 | Beas Conservation Reserve | `Beas_Conservation_reserve.zip` | rsis_feature_repaired_by_supplier | verified | available |
 | 2413 | Saman Bird Sanctuary | `Saman_Bird_Sanctuary.zip` | rsis_feature_repaired_by_supplier | verified | available |
 | 2464 | Khijadia Wildlife Sanctuary | `Khijadia_Wildlife_Sanctuary.zip` | rsis_feature | verified | available |
-| 2548 | Kazhuveli Bird Sanctuary | `Kazhuveli_Bird_Sanctuary.zip` | rsis_feature | verified | invalid |
+| 2548 | Kazhuveli Bird Sanctuary | `Kazhuveli_Bird_Sanctuary.zip` | rsis_feature_repaired_here | verified | available |
 
 ## Uncertain GEE mappings
 

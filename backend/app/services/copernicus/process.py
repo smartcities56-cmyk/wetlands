@@ -1,14 +1,16 @@
-"""Process API: index raster for one selected acquisition, clipped to the ROI.
+"""Process API: the GEE map composite of an index, clipped to the ROI.
 
-The request covers only a short window around the selected scene, so every
-pixel comes from that acquisition pass. Sentinel Hub mosaics the pass's tiles
-inside the ROI (difference X2); there is no documented way to restrict a
-request to one MGRS tile, so none is attempted.
+GEE buildIndexComposite: every Sentinel-2 image in [start, end_exclusive) with
+CLOUDY_PIXEL_PERCENTAGE below the threshold, cloud/shadow/snow masked per
+pixel, then mosaicked oldest first so each pixel shows its most recent valid
+observation. Here: the same period and rules with ORBIT mosaicking, samples
+newest first, and the evalscript keeps the first valid one. Sentinel Hub
+mosaics the tiles of one orbit pass (difference X2).
 """
 
 import math
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date
 from typing import Any
 
 from shapely import Geometry
@@ -18,11 +20,10 @@ from app.processing.water_quality.indices import IndexDefinition
 from app.processing.water_quality.methodology import (
     HARMONIZE_VALUES,
     MAP_MAX_SIDE_PX,
-    MAP_SCENE_WINDOW_MINUTES,
     MAP_TARGET_RESOLUTION_M,
     SENTINEL_HUB_DATA_TYPE,
 )
-from app.services.copernicus.catalog import iso_z
+from app.services.copernicus.catalog import day_start, iso_z
 from app.services.copernicus.client import CopernicusClient
 from app.services.copernicus.errors import CopernicusInvalidResponse
 from app.services.copernicus.evalscripts import map_evalscript
@@ -57,9 +58,13 @@ def raster_grid(roi_lonlat: Geometry) -> RasterGrid:
 
 
 def build_map_request(
-    index: IndexDefinition, roi_lonlat: Geometry, acquired_at: datetime, grid: RasterGrid
+    index: IndexDefinition,
+    roi_lonlat: Geometry,
+    start: date,
+    end_exclusive: date,
+    max_cloud_percent: float,
+    grid: RasterGrid,
 ) -> dict[str, Any]:
-    window = timedelta(minutes=MAP_SCENE_WINDOW_MINUTES)
     return {
         "input": {
             "bounds": {
@@ -71,10 +76,11 @@ def build_map_request(
                     "type": SENTINEL_HUB_DATA_TYPE,
                     "dataFilter": {
                         "timeRange": {
-                            "from": iso_z(acquired_at - window),
-                            "to": iso_z(acquired_at + window),
+                            "from": iso_z(day_start(start)),
+                            "to": iso_z(day_start(end_exclusive)),
                         },
-                        "mosaickingOrder": "leastCC",
+                        "maxCloudCoverage": max_cloud_percent,
+                        "mosaickingOrder": "mostRecent",
                     },
                     "processing": {"harmonizeValues": HARMONIZE_VALUES},
                 }

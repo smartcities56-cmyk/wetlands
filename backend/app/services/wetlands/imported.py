@@ -1,4 +1,4 @@
-"""Imported ROIs: polygons supplied by the project team as shapefiles (2026-09-30).
+"""Imported ROIs: polygons supplied by the project team (shapefiles 2026-09-30, GeoJSON later).
 
 Kept as their own source (`imported_roi`), separate from the provided dataset and
 from GEE ROIs: nothing establishes that they were exported from the GEE application.
@@ -35,6 +35,7 @@ class ImportedEntry:
     file: str
     file_sha256: str
     source_archive: str
+    supplied: str
     origin: str
     origin_evidence: str
     mapping: str
@@ -70,6 +71,7 @@ def _load_manifest(source: Path, _mtime: int) -> dict[int, ImportedEntry]:
             file=raw["file"],
             file_sha256=raw["fileSha256"],
             source_archive=raw["sourceArchive"],
+            supplied=raw.get("supplied", data.get("supplied", "")),
             origin=raw["origin"],
             origin_evidence=raw["originEvidence"],
             mapping=raw["mapping"],

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 import { UploadForm } from "@/components/admin/upload-form";
-import { BASELINE, climateThemeDefs, climateThemeOrder } from "@/lib/data/climate";
+import { climateThemeDefs, climateThemeOrder } from "@/lib/data/climate";
 
-export const metadata: Metadata = { title: "Upload dataset — Administration" };
+export const metadata: Metadata = { title: "Upload dataset | Administration" };
 
 export default async function UploadDatasetPage({
   searchParams,
@@ -46,7 +46,7 @@ export default async function UploadDatasetPage({
             One value per year for each site; <code className="text-xs">null</code> for a missing
             year, not 0
           </li>
-          <li>Percentile indicators relative to the {BASELINE} baseline</li>
+          <li>Definitions and reference period as shown on the theme page</li>
         </ul>
         <p className="border-t border-border pt-3 text-xs text-muted-foreground">
           The full format, with the agreed indicator definitions, is in{" "}

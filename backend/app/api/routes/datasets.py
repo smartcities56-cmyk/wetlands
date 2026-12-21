@@ -9,7 +9,7 @@ router = APIRouter(prefix="/datasets", tags=["datasets"])
 
 
 class PublishedDataset(BaseModel):
-    """Public catalogue entry — no uploader or storage details."""
+    """Public catalogue entry: no uploader or storage details."""
 
     name: str
     theme: str | None

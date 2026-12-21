@@ -29,9 +29,9 @@ from app.services.wetlands import imported as im
 from app.services.wetlands import provided as p
 from app.services.wetlands.resolver import (
     GEE_PROVENANCE,
-    IMPORTED_PROVENANCE,
     PROVIDED_PROVENANCE,
     RoiUnavailable,
+    imported_provenance,
     resolve_analysis_roi,
 )
 from app.services.wetlands.roi import lookup_roi
@@ -176,7 +176,7 @@ def _imported(site_id: int) -> dict[str, Any]:
     if entry is None:
         return {"source": None, "status": "missing", "reason": roi.reason}
     record: dict[str, Any] = {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": roi.status,
         "reason": roi.reason,
         "file": entry.file,
@@ -481,7 +481,7 @@ def report_markdown(manifest: dict[str, Any], summary: dict[str, Any]) -> str:
         if s["official_boundary"]["status"] == "missing_authoritative_boundary":
             lines.append(
                 f"| {s['ramsar_number']} | {s['name']} | {s['state']} | "
-                f"{s['gee_roi'].get('asset_reference') or '—'} |"
+                f"{s['gee_roi'].get('asset_reference') or 'n/a'} |"
             )
     lines += ["", "## GEE ROI vs official boundary", ""]
     compared = [s for s in sites if s["gee_vs_official"]]
@@ -549,11 +549,8 @@ def coverage_report(manifest: dict[str, Any]) -> dict[str, Any]:
         if candidates_path.is_file()
         else {}
     )
-    provenance = {
-        "provided_roi": PROVIDED_PROVENANCE,
-        "imported_roi": IMPORTED_PROVENANCE,
-        "gee_roi": GEE_PROVENANCE,
-    }
+    provenance = {"provided_roi": PROVIDED_PROVENANCE, "gee_roi": GEE_PROVENANCE}
+    imported_entries = im.load_manifest()
     rows = []
     for s in manifest["sites"]:
         provided, gee, official = s["provided_roi"], s["gee_roi"], s["official_boundary"]
@@ -582,7 +579,11 @@ def coverage_report(manifest: dict[str, Any]) -> dict[str, Any]:
                 "official_roi_status": official["status"],
                 "analysis_available": wq["status"] == "available",
                 "selected_analysis_source": wq["source"],
-                "provenance": provenance.get(wq["source"] or ""),
+                "provenance": (
+                    imported_provenance(imported_entries[s["ramsar_number"]])
+                    if wq["source"] == "imported_roi"
+                    else provenance.get(wq["source"] or "")
+                ),
                 "reason_unavailable": wq["reason"],
                 "candidate_sources_not_imported": len(candidate["candidates"]) if candidate else 0,
             }
@@ -614,7 +615,7 @@ def write_outputs(manifest: dict[str, Any]) -> dict[str, Any]:
     summary = summarize(manifest)
     (out_dir / "validation").mkdir(parents=True, exist_ok=True)
     (out_dir / "boundary-manifest.json").write_text(
-        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
     )
     missing = [
         {
@@ -633,13 +634,15 @@ def write_outputs(manifest: dict[str, Any]) -> dict[str, Any]:
     (out_dir / "missing-authoritative-boundaries.json").write_text(
         json.dumps({"count": len(missing), "sites": missing}, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     (out_dir / "coverage-report.json").write_text(
         json.dumps(coverage_report(manifest), indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     (out_dir / "validation" / "boundary-validation-report.md").write_text(
-        report_markdown(manifest, summary), encoding="utf-8"
+        report_markdown(manifest, summary), encoding="utf-8", newline="\n"
     )
     return summary
 

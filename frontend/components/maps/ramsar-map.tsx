@@ -23,7 +23,7 @@ const INDIA_BOUNDS: [[number, number], [number, number]] = [
 ];
 
 // GeoJSON is fetched inside MapLibre's web worker, where root-relative URLs
-// do not resolve — always hand it absolute URLs.
+// do not resolve, so always hand it absolute URLs.
 const absolute = (path: string) => new URL(path, window.location.origin).href;
 
 const baseStyle = (): StyleSpecification => ({
@@ -42,7 +42,12 @@ const baseStyle = (): StyleSpecification => ({
       source: "land",
       paint: { "line-color": mapPalette.seaShelf, "line-width": 10, "line-blur": 8 },
     },
-    { id: "land-fill", type: "fill", source: "land", paint: { "fill-color": mapPalette.neighbourLand } },
+    {
+      id: "land-fill",
+      type: "fill",
+      source: "land",
+      paint: { "fill-color": mapPalette.neighbourLand },
+    },
     { id: "states-fill", type: "fill", source: "states", paint: { "fill-color": mapPalette.land } },
     {
       id: "states-highlight",
@@ -83,7 +88,7 @@ export interface RamsarMapProps {
   colouring?: SiteColouring;
   /** Scale dot size by site area (explorer); fixed size otherwise. */
   sizeByArea?: boolean;
-  /** Require Ctrl/⌘ + scroll to zoom — for maps embedded in long pages. */
+  /** Require Ctrl/⌘ + scroll to zoom, for maps embedded in long pages. */
   cooperativeGestures?: boolean;
   className?: string;
   ariaLabel?: string;

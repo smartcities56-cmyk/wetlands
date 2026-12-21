@@ -2,7 +2,12 @@ import { AlertTriangle, Info, SatelliteDish } from "lucide-react";
 
 import type { ErrorKind, WaterQualityError } from "@/lib/api/water-quality";
 import { cn } from "@/lib/utils";
-import type { Traceability, WaterQualitySite } from "@/types/water-quality";
+import type {
+  SeriesSource,
+  TimeSeriesResponse,
+  Traceability,
+  WaterQualitySite,
+} from "@/types/water-quality";
 
 /** Human label for the backend's analysis polygon source. */
 export function boundarySourceLabel(source: string | null): string {
@@ -89,8 +94,8 @@ const ERROR_COPY: Record<ErrorKind, { title: string; body: string; tone: "warnin
   },
   no_scenes: {
     tone: "warning",
-    title: "No Sentinel-2 observation matches the selected filters",
-    body: "No Sentinel-2 L2A scene intersecting the wetland meets the selected period and cloud threshold. Widen the date range or raise the cloud threshold.",
+    title: "No Sentinel-2 observation in the composite period",
+    body: "No Sentinel-2 L2A scene intersecting the wetland was found for the map period, so no composite can be built.",
   },
   not_configured: {
     tone: "error",
@@ -105,7 +110,7 @@ const ERROR_COPY: Record<ErrorKind, { title: string; body: string; tone: "warnin
   invalid_request: {
     tone: "warning",
     title: "The selected parameters are not valid",
-    body: "Check the date range and cloud threshold.",
+    body: "The request was rejected by the data service.",
   },
   network: {
     tone: "error",
@@ -177,7 +182,7 @@ export function ProvenancePanel({ trace, title }: { trace: Traceability; title: 
             Sentinel-2 Level-2A surface reflectance ({trace.sentinel_hub_data_type})
           </Row>
           <Row label="Processing">
-            Copernicus Data Space Ecosystem — Sentinel Hub {trace.sentinel_hub_api}
+            Copernicus Data Space Ecosystem, Sentinel Hub {trace.sentinel_hub_api}
           </Row>
           <Row label="Analysis boundary">
             {boundarySourceLabel(trace.roi.source)} · version{" "}
@@ -207,5 +212,76 @@ export function ProvenancePanel({ trace, title }: { trace: Traceability; title: 
         </dl>
       </div>
     </details>
+  );
+}
+
+/** How each window's value was obtained (the fixed gap-filling order). */
+export const SOURCE_LABELS: Record<SeriesSource, string> = {
+  observed: "Observed in the window",
+  wide: "Wider search (±10 days)",
+  interpolated: "Interpolated",
+  seasonal: "Seasonal fill (previous years)",
+  copied: "Nearest value copied",
+};
+
+const stat = (v: number) =>
+  v.toLocaleString("en-IN", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+
+function StatCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-sm border border-border bg-muted px-3 py-2">
+      <p className="text-lg font-semibold tabular-nums text-foreground">{value}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
+    </div>
+  );
+}
+
+/** Period statistics and the indicative status class of a time series. */
+export function SeriesStatistics({ series }: { series: TimeSeriesResponse }) {
+  const { summary, status, index } = series;
+  if (!summary) return null;
+  const filled = (Object.keys(SOURCE_LABELS) as SeriesSource[]).filter(
+    (s) => s !== "observed" && summary.counts[s] > 0,
+  );
+  return (
+    <section
+      aria-labelledby="wq-stats"
+      className="rounded-sm border border-border bg-card p-4 sm:p-5"
+    >
+      <h2
+        id="wq-stats"
+        className="text-xs font-bold tracking-[0.14em] text-muted-foreground uppercase"
+      >
+        {index.key} statistics – {series.wetland.name}
+      </h2>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        <StatCard label={`Mean ${index.key}`} value={stat(summary.mean)} />
+        <StatCard label={`Median ${index.key}`} value={stat(summary.median)} />
+        <StatCard label="Std. deviation" value={stat(summary.st_dev)} />
+        <StatCard label="Minimum" value={stat(summary.min)} />
+        <StatCard label="Maximum" value={stat(summary.max)} />
+        <StatCard label="Total observations" value={String(summary.total)} />
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {summary.counts.observed} of {summary.total} {series.window.label.toLowerCase()} windows
+        observed directly
+        {filled.length
+          ? `; filled: ${filled.map((s) => `${summary.counts[s]} ${SOURCE_LABELS[s].toLowerCase()}`).join(", ")}`
+          : ""}
+        .
+      </p>
+      {series.note ? <p className="mt-1 text-xs text-destructive">{series.note}</p> : null}
+      {status ? (
+        <div className="mt-3">
+          <p
+            className="rounded-sm px-3 py-1.5 text-sm font-semibold text-white"
+            style={{ backgroundColor: status.color }}
+          >
+            {status.title}: {status.name}
+          </p>
+          <p className="mt-1.5 text-xs text-foreground/80">{status.text}</p>
+        </div>
+      ) : null}
+    </section>
   );
 }

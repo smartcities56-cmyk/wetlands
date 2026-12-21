@@ -9,6 +9,8 @@ import { ChartFigure } from "@/components/charts/chart-figure";
 import {
   AnalysisError,
   ProvenancePanel,
+  SOURCE_LABELS,
+  SeriesStatistics,
   UnavailableNotice,
   boundarySourceLabel,
 } from "@/components/water-quality/analysis-panels";
@@ -28,21 +30,29 @@ import { cn } from "@/lib/utils";
 import type {
   IndexDefinition,
   IndexKey,
-  TimeSeriesPoint,
+  TimeSeriesResponse,
   WaterQualitySite,
 } from "@/types/water-quality";
 
-// Reference period of the GEE application (end date excluded), as in the backend defaults.
-const DEFAULT_START = "2022-11-01";
-const DEFAULT_END = "2026-05-30";
-const DEFAULT_MAX_CLOUD = 100;
+// Fixed analysis periods of the reference application (set by the backend; not editable).
+const MAP_PERIOD_START = "2025-06-01";
+const SERIES_PERIOD_START = "2023-11-01";
 
-const fieldClass =
-  "mt-1 h-9 w-full rounded-sm border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/30";
+const dayLabel = (iso: string) =>
+  new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso).toLocaleDateString("en-IN", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+
+/** The day before an exclusive end date. */
+const lastIncludedDay = (endExclusive: string) =>
+  new Date(Date.parse(`${endExclusive}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 const num = (v: number | null, digits = 3) =>
   v === null
-    ? "—"
+    ? "n/a"
     : v.toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 function SiteInfo({ site }: { site: WaterQualitySite }) {
@@ -96,22 +106,20 @@ function SiteInfo({ site }: { site: WaterQualitySite }) {
   );
 }
 
-function toCsv(indexKey: string, points: TimeSeriesPoint[]) {
-  const header =
-    "date_utc,index,mean,min,max,st_dev,valid_pixels,sample_count,tiles,tile_cloud_cover_percent,product_ids";
-  const rows = points.map((p) =>
+/** One row per window, with the step that gave each value. */
+function toCsv(series: TimeSeriesResponse) {
+  const header = "Window_start,Window_end,Site,Index,Interval,Value,Scenes,Source";
+  const site = `"${series.wetland.name.replace(/"/g, '""')}"`;
+  const rows = series.points.map((p) =>
     [
-      p.date,
-      indexKey,
-      p.mean,
-      p.min ?? "",
-      p.max ?? "",
-      p.st_dev ?? "",
-      p.valid_pixels,
-      p.sample_count,
-      p.scenes.map((s) => s.tile_id ?? "").join(" "),
-      p.scenes.map((s) => s.cloud_cover ?? "").join(" "),
-      p.scenes.map((s) => s.id).join(" "),
+      p.window_start,
+      p.window_end,
+      site,
+      series.index.key,
+      series.window.label,
+      p.value ?? "",
+      p.scene_count ?? "",
+      p.source ?? "",
     ].join(","),
   );
   return [header, ...rows].join("\n");
@@ -142,9 +150,6 @@ export function WaterQualityExplorer({
 }) {
   const [siteId, setSiteId] = useState<number | null>(initialSiteId);
   const [indexKey, setIndexKey] = useState<IndexKey>((indices[0]?.key as IndexKey) ?? "NDCI");
-  const [start, setStart] = useState(DEFAULT_START);
-  const [end, setEnd] = useState(DEFAULT_END);
-  const [maxCloud, setMaxCloud] = useState(DEFAULT_MAX_CLOUD);
   const [submitted, setSubmitted] = useState<AnalysisParams | null>(null);
 
   const site = useMemo(() => sites.find((s) => s.id === siteId) ?? null, [sites, siteId]);
@@ -179,29 +184,17 @@ export function WaterQualityExplorer({
     staleTime: Infinity,
   });
 
-  const paramError =
-    start >= end
-      ? "The start date must be before the end date."
-      : !(maxCloud > 0 && maxCloud <= 100)
-        ? "The cloud threshold must be greater than 0 and at most 100 %."
-        : null;
-
-  // The results on screen always belong to the last run; flag when controls differ.
-  const settingsChanged =
-    submitted !== null &&
-    (submitted.index !== indexKey ||
-      submitted.start !== start ||
-      submitted.end !== end ||
-      submitted.maxCloud !== maxCloud);
+  // The results on screen always belong to the last run; flag when the index differs.
+  const settingsChanged = submitted !== null && submitted.index !== indexKey;
 
   const run = () => {
-    if (!site || !available || paramError) return;
-    setSubmitted({ siteId: site.id, index: indexKey, start, end, maxCloud });
+    if (!site || !available) return;
+    setSubmitted({ siteId: site.id, index: indexKey });
   };
 
   const csvHref = useMemo(() => {
     if (!series.data) return null;
-    return `data:text/csv;charset=utf-8,${encodeURIComponent(toCsv(series.data.index.key, series.data.points))}`;
+    return `data:text/csv;charset=utf-8,${encodeURIComponent(toCsv(series.data))}`;
   }, [series.data]);
 
   return (
@@ -273,58 +266,21 @@ export function WaterQualityExplorer({
                             <span className="mt-0.5 text-xs text-muted-foreground">
                               {index.name}
                             </span>
+                            <span className="mt-0.5 text-xs text-foreground/70">
+                              {index.purpose}
+                            </span>
                           </label>
                         ))}
                       </div>
                     </fieldset>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                      <label className="text-sm font-medium">
-                        From
-                        <input
-                          type="date"
-                          value={start}
-                          min="2017-03-28"
-                          onChange={(e) => setStart(e.target.value)}
-                          className={fieldClass}
-                          required
-                        />
-                      </label>
-                      <label className="text-sm font-medium">
-                        To (date excluded)
-                        <input
-                          type="date"
-                          value={end}
-                          onChange={(e) => setEnd(e.target.value)}
-                          className={fieldClass}
-                          required
-                        />
-                      </label>
-                      <label className="text-sm font-medium">
-                        Max. tile cloud cover (%)
-                        <input
-                          type="number"
-                          min={1}
-                          max={100}
-                          step={1}
-                          value={maxCloud}
-                          onChange={(e) => setMaxCloud(Number(e.target.value))}
-                          className={fieldClass}
-                          required
-                        />
-                      </label>
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Default period: {DEFAULT_START} to {DEFAULT_END}. The cloud threshold uses
-                      Sentinel-2 tile-level cloud cover; 100 keeps every tile below 100 %.
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      Fixed analysis periods: the map is a composite from {MAP_PERIOD_START} to
+                      today; the time series uses 5-day windows from {SERIES_PERIOD_START} to today.
+                      Clouds, cloud shadow, cirrus and snow are masked per pixel.
                     </p>
-                    {paramError ? (
-                      <p role="alert" className="mt-2 text-sm text-destructive">
-                        {paramError}
-                      </p>
-                    ) : null}
                     <button
                       type="submit"
-                      disabled={!!paramError || map.isFetching || series.isFetching}
+                      disabled={map.isFetching || series.isFetching}
                       className="mt-4 inline-flex h-9 items-center gap-2 rounded-sm bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85 disabled:opacity-50"
                     >
                       {map.isFetching || series.isFetching ? (
@@ -339,9 +295,8 @@ export function WaterQualityExplorer({
                         role="status"
                         className="mt-3 rounded-sm border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
                       >
-                        The results below are for {submitted.index}, {submitted.start} to{" "}
-                        {submitted.end} (end excluded), tile cloud cover up to {submitted.maxCloud}{" "}
-                        %. Run the analysis again to apply the changed settings.
+                        The results below are for {submitted.index}. Run the analysis again to show{" "}
+                        {indexKey}.
                       </p>
                     ) : null}
                   </form>
@@ -363,9 +318,9 @@ export function WaterQualityExplorer({
                 {submitted ? `${submitted.index} map` : "Analysis boundary"}
               </h2>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                {map.data?.traceability.selected_scene
-                  ? `Sentinel-2 acquisition of ${new Date(map.data.traceability.selected_scene.acquired_at).toLocaleDateString("en-IN", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })} (least cloudy in the period)`
-                  : "Run the analysis to load the index for the selected period."}
+                {map.data
+                  ? `Composite of ${map.data.composite.scene_count.toLocaleString("en-IN")} Sentinel-2 tiles, ${dayLabel(map.data.composite.start)} to ${dayLabel(lastIncludedDay(map.data.composite.end_exclusive))}: each pixel shows its most recent cloud-free observation.`
+                  : "Run the analysis to load the index composite."}
               </p>
             </div>
             <div className="grid gap-0 xl:grid-cols-[minmax(0,1fr)_19rem]">
@@ -388,7 +343,7 @@ export function WaterQualityExplorer({
                 />
                 {map.isFetching ? (
                   <div className="absolute inset-x-3 bottom-3">
-                    <LoadingState message="Selecting the least-cloudy Sentinel-2 scene and processing the index via Sentinel Hub…" />
+                    <LoadingState message="Building the cloud-masked Sentinel-2 composite of the index via Sentinel Hub…" />
                   </div>
                 ) : null}
               </div>
@@ -422,60 +377,54 @@ export function WaterQualityExplorer({
 
           {submitted ? (
             series.isFetching ? (
-              <LoadingState message="Computing the wetland-mean index for every Sentinel-2 acquisition in the period (Sentinel Hub Statistical API)…" />
+              <LoadingState message="Computing the wetland-mean index for every 5-day window of the period and filling cloud gaps (Sentinel Hub Statistical API)…" />
             ) : series.isError ? (
               <AnalysisError error={series.error} />
             ) : series.data ? (
-              <ChartFigure
-                title={`${series.data.index.key} — wetland mean per Sentinel-2 acquisition day`}
-                subtitle={`${series.data.points.length} observation days, ${series.data.traceability.date_range.start} to ${series.data.traceability.date_range.end_exclusive} (end excluded). Each point is one acquisition day.`}
-                source={`Copernicus Sentinel-2 L2A via Copernicus Data Space Ecosystem (Sentinel Hub Statistical API); analysis boundary: ${boundarySourceLabel(series.data.traceability.roi.source)}.`}
-                table={{
-                  columns: [
-                    "Date (UTC)",
-                    "Mean",
-                    "Min",
-                    "Max",
-                    "Std. dev.",
-                    "Valid pixels",
-                    "Tile",
-                    "Tile cloud %",
-                  ],
-                  rows: series.data.points.map((p) => [
-                    p.date,
-                    num(p.mean),
-                    num(p.min),
-                    num(p.max),
-                    num(p.st_dev),
-                    `${p.valid_pixels} / ${p.sample_count}`,
-                    p.scenes.map((s) => s.tile_id ?? "?").join(", ") || "—",
-                    p.scenes.map((s) => s.cloud_cover ?? "—").join(", ") || "—",
-                  ]),
-                }}
-              >
-                {series.data.points.length ? (
-                  <IndexTimeSeriesChart
-                    points={series.data.points}
-                    indexKey={series.data.index.key}
-                    visMin={series.data.index.vis_min}
-                    visMax={series.data.index.vis_max}
-                  />
-                ) : (
-                  <p className="px-2 py-10 text-center text-sm text-muted-foreground">
-                    Sentinel Hub returned no valid observations for this wetland and period.
-                  </p>
-                )}
-                {csvHref ? (
-                  <a
-                    href={csvHref}
-                    download={`ramsar${series.data.wetland.ramsar_site_id}_${series.data.index.key}_timeseries.csv`}
-                    className="mx-2 mb-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                  >
-                    <Download className="size-3.5" aria-hidden="true" />
-                    Download time series (CSV)
-                  </a>
-                ) : null}
-              </ChartFigure>
+              <>
+                <SeriesStatistics series={series.data} />
+                <ChartFigure
+                  title={`${series.data.index.key} ${series.data.window.label} Composite – ${series.data.wetland.name}`}
+                  subtitle={`${series.data.points.length} windows from ${dayLabel(series.data.traceability.date_range.start)}; each point is the wetland mean of the window's cloud-free median. Dashed line: period mean; dark line: linear trend.`}
+                  source={`Copernicus Sentinel-2 L2A via Copernicus Data Space Ecosystem (Sentinel Hub Statistical API); analysis boundary: ${boundarySourceLabel(series.data.traceability.roi.source)}.`}
+                  table={{
+                    columns: ["Window start", "Window end", "Value", "Source", "Tiles"],
+                    rows: series.data.points.map((p) => [
+                      p.window_start,
+                      p.window_end,
+                      num(p.value),
+                      p.source ? SOURCE_LABELS[p.source] : "n/a",
+                      p.scene_count ?? "n/a",
+                    ]),
+                  }}
+                >
+                  {series.data.summary ? (
+                    <IndexTimeSeriesChart
+                      points={series.data.points}
+                      indexKey={series.data.index.key}
+                      windowLabel={series.data.window.label}
+                      mean={series.data.summary.mean}
+                      color={series.data.index.chart_color}
+                      visMin={series.data.index.vis_min}
+                      visMax={series.data.index.vis_max}
+                    />
+                  ) : (
+                    <p className="px-2 py-10 text-center text-sm text-muted-foreground">
+                      Sentinel Hub returned no valid observations for this wetland and period.
+                    </p>
+                  )}
+                  {csvHref ? (
+                    <a
+                      href={csvHref}
+                      download={`ramsar${series.data.wetland.ramsar_site_id}_${series.data.index.key}_${series.data.window.key}_composite.csv`}
+                      className="mx-2 mb-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    >
+                      <Download className="size-3.5" aria-hidden="true" />
+                      Download time series (CSV)
+                    </a>
+                  ) : null}
+                </ChartFigure>
+              </>
             ) : null
           ) : null}
 

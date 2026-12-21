@@ -5,7 +5,7 @@ import { PageContainer } from "@/components/layout/page-container";
 import { SectionTitle } from "@/components/ui/typography";
 import { climateThemes, referenceSources } from "@/config/site";
 
-// Scope statements describe what each module will cover — not measurements.
+// Scope statements describe what each module will cover, not measurements.
 const themeScope: Record<string, string> = {
   "/climate/drought": "Wetland water deficit and drought conditions",
   "/climate/precipitation": "Extreme rainfall and dry-spell events",

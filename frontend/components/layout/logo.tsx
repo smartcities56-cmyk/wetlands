@@ -16,7 +16,7 @@ export function Logo({ className }: { className?: string }) {
         "flex min-w-0 flex-col outline-none focus-visible:ring-3 focus-visible:ring-sedge/70",
         className,
       )}
-      aria-label={`${siteConfig.shortName} ${siteConfig.tagline} — home`}
+      aria-label={`${siteConfig.shortName} ${siteConfig.tagline}, home`}
     >
       <span className="text-xl leading-tight font-bold tracking-tight text-masthead-foreground sm:text-2xl">
         {siteConfig.shortName}

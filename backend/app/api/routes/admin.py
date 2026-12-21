@@ -126,7 +126,7 @@ def upload_climate_dataset(
 
     dataset = Dataset(
         id=uuid.uuid4(),
-        name=f"{CLIMATE_THEMES[theme]} — {filename}",
+        name=f"{CLIMATE_THEMES[theme]}: {filename}",
         description=(description or "").strip() or None,
         kind=DatasetKind.CLIMATE_INDICATOR,
         theme=theme,
@@ -154,7 +154,7 @@ def upload_climate_dataset(
 
 @router.post("/datasets/{dataset_id}/publish", response_model=DatasetRead)
 def publish_dataset(dataset_id: uuid.UUID, db: DbSession, _: AdminDep) -> DatasetRead:
-    """Publishes a valid upload — also used to roll back to an earlier version."""
+    """Publishes a valid upload; also used to roll back to an earlier version."""
     dataset = _get_dataset(db, dataset_id)
     if dataset.status == DatasetStatus.FAILED:
         raise HTTPException(

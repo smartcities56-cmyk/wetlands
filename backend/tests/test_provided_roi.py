@@ -232,7 +232,7 @@ class IndiaWideFake:
                             "id": SCENE_ID,
                             "geometry": mapping(box(60, 0, 100, 40)),
                             "properties": {
-                                "datetime": "2024-01-15T05:21:19Z",
+                                "datetime": "2025-08-15T05:21:19Z",
                                 "eo:cloud_cover": 0.2,
                             },
                         }

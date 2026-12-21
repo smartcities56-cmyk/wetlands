@@ -120,7 +120,7 @@ export function WetlandCarousel({ slides }: { slides: ResolvedSlide[] }) {
                   <Link
                     href={slide.href}
                     tabIndex={active ? undefined : -1}
-                    aria-label={`${slide.title}${slide.state ? `, ${slide.state}` : ""} — view site profile`}
+                    aria-label={`${slide.title}${slide.state ? `, ${slide.state}` : ""}: view site profile`}
                     className={cn(
                       pill,
                       "top-4 left-0 rounded-r-full pr-6 pl-5 text-xl font-semibold transition-colors hover:bg-[oklch(0.44_0.09_180)] focus-visible:ring-3 focus-visible:ring-white/80 md:text-2xl",

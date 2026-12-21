@@ -15,7 +15,7 @@
       "issue": "missing_authoritative_boundary",
       "candidates": [
         {
-          "source": "RSIS (Ramsar Secretariat) — unpublished geometry version",
+          "source": "RSIS (Ramsar Secretariat), unpublished geometry version",
           "url": "https://rsis.ramsar.org/geoserver/wfs (layer ramsar_sdi:features, filter v_idris=<id>)",
           "format": "GeoJSON via WFS",
           "crs": "EPSG:4326",
@@ -86,7 +86,7 @@
       "issue": "missing_authoritative_boundary",
       "candidates": [
         {
-          "source": "RSIS (Ramsar Secretariat) — unpublished geometry version",
+          "source": "RSIS (Ramsar Secretariat), unpublished geometry version",
           "url": "https://rsis.ramsar.org/geoserver/wfs (layer ramsar_sdi:features, filter v_idris=<id>)",
           "format": "GeoJSON via WFS",
           "crs": "EPSG:4326",
@@ -139,7 +139,7 @@
       "issue": "missing_authoritative_boundary",
       "candidates": [
         {
-          "source": "RSIS (Ramsar Secretariat) — unpublished geometry version",
+          "source": "RSIS (Ramsar Secretariat), unpublished geometry version",
           "url": "https://rsis.ramsar.org/geoserver/wfs (layer ramsar_sdi:features, filter v_idris=<id>)",
           "format": "GeoJSON via WFS",
           "crs": "EPSG:4326",
@@ -184,7 +184,7 @@
       "issue": "missing_authoritative_boundary",
       "candidates": [
         {
-          "source": "RSIS (Ramsar Secretariat) — unpublished geometry version",
+          "source": "RSIS (Ramsar Secretariat), unpublished geometry version",
           "url": "https://rsis.ramsar.org/geoserver/wfs (layer ramsar_sdi:features, filter v_idris=<id>)",
           "format": "GeoJSON via WFS",
           "crs": "EPSG:4326",
@@ -245,7 +245,7 @@
       "issue": "missing_authoritative_boundary",
       "candidates": [
         {
-          "source": "RSIS (Ramsar Secretariat) — unpublished geometry version",
+          "source": "RSIS (Ramsar Secretariat), unpublished geometry version",
           "url": "https://rsis.ramsar.org/geoserver/wfs (layer ramsar_sdi:features, filter v_idris=<id>)",
           "format": "GeoJSON via WFS",
           "crs": "EPSG:4326",
@@ -273,7 +273,7 @@
       "issue": "missing_authoritative_boundary",
       "candidates": [
         {
-          "source": "RSIS (Ramsar Secretariat) — unpublished geometry version",
+          "source": "RSIS (Ramsar Secretariat), unpublished geometry version",
           "url": "https://rsis.ramsar.org/geoserver/wfs (layer ramsar_sdi:features, filter v_idris=<id>)",
           "format": "GeoJSON via WFS",
           "crs": "EPSG:4326",
@@ -301,7 +301,7 @@
       "issue": "missing_authoritative_boundary",
       "candidates": [
         {
-          "source": "RSIS (Ramsar Secretariat) — unpublished geometry version",
+          "source": "RSIS (Ramsar Secretariat), unpublished geometry version",
           "url": "https://rsis.ramsar.org/geoserver/wfs (layer ramsar_sdi:features, filter v_idris=<id>)",
           "format": "GeoJSON via WFS",
           "crs": "EPSG:4326",
@@ -353,7 +353,7 @@
       "issue": "missing_authoritative_boundary",
       "candidates": [
         {
-          "source": "RSIS (Ramsar Secretariat) — unpublished geometry version",
+          "source": "RSIS (Ramsar Secretariat), unpublished geometry version",
           "url": "https://rsis.ramsar.org/geoserver/wfs (layer ramsar_sdi:features, filter v_idris=<id>)",
           "format": "GeoJSON via WFS",
           "crs": "EPSG:4326",
@@ -381,7 +381,7 @@
       "issue": "missing_authoritative_boundary",
       "candidates": [
         {
-          "source": "RSIS (Ramsar Secretariat) — unpublished geometry version",
+          "source": "RSIS (Ramsar Secretariat), unpublished geometry version",
           "url": "https://rsis.ramsar.org/geoserver/wfs (layer ramsar_sdi:features, filter v_idris=<id>)",
           "format": "GeoJSON via WFS",
           "crs": "EPSG:4326",
@@ -409,7 +409,7 @@
       "issue": "missing_authoritative_boundary",
       "candidates": [
         {
-          "source": "RSIS (Ramsar Secretariat) — unpublished geometry version",
+          "source": "RSIS (Ramsar Secretariat), unpublished geometry version",
           "url": "https://rsis.ramsar.org/geoserver/wfs (layer ramsar_sdi:features, filter v_idris=<id>)",
           "format": "GeoJSON via WFS",
           "crs": "EPSG:4326",
@@ -437,7 +437,7 @@
       "issue": "missing_authoritative_boundary",
       "candidates": [
         {
-          "source": "RSIS (Ramsar Secretariat) — unpublished geometry version",
+          "source": "RSIS (Ramsar Secretariat), unpublished geometry version",
           "url": "https://rsis.ramsar.org/geoserver/wfs (layer ramsar_sdi:features, filter v_idris=<id>)",
           "format": "GeoJSON via WFS",
           "crs": "EPSG:4326",
@@ -481,7 +481,7 @@
       "issue": "missing_authoritative_boundary",
       "candidates": [
         {
-          "source": "RSIS (Ramsar Secretariat) — unpublished geometry version",
+          "source": "RSIS (Ramsar Secretariat), unpublished geometry version",
           "url": "https://rsis.ramsar.org/geoserver/wfs (layer ramsar_sdi:features, filter v_idris=<id>)",
           "format": "GeoJSON via WFS",
           "crs": "EPSG:4326",
@@ -533,7 +533,7 @@
       "issue": "missing_authoritative_boundary",
       "candidates": [
         {
-          "source": "RSIS (Ramsar Secretariat) — unpublished geometry version",
+          "source": "RSIS (Ramsar Secretariat), unpublished geometry version",
           "url": "https://rsis.ramsar.org/geoserver/wfs (layer ramsar_sdi:features, filter v_idris=<id>)",
           "format": "GeoJSON via WFS",
           "crs": "EPSG:4326",
@@ -561,7 +561,7 @@
       "issue": "missing_authoritative_boundary",
       "candidates": [
         {
-          "source": "RSIS (Ramsar Secretariat) — unpublished geometry version",
+          "source": "RSIS (Ramsar Secretariat), unpublished geometry version",
           "url": "https://rsis.ramsar.org/geoserver/wfs (layer ramsar_sdi:features, filter v_idris=<id>)",
           "format": "GeoJSON via WFS",
           "crs": "EPSG:4326",

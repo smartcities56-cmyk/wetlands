@@ -8,7 +8,7 @@ import { getRamsarSites } from "@/lib/data/ramsar";
 /**
  * Climate indicator datasets are supplied by the project team as JSON files
  * in data/climate/<theme>.json (format: data/climate/README.md). Nothing is
- * computed or estimated here — a missing file means the theme shows its
+ * computed or estimated here; a missing file means the theme shows its
  * "dataset not loaded" state. Files are validated at build time.
  */
 
@@ -34,14 +34,14 @@ export const climateThemeDefs: Record<ClimateThemeKey, ClimateThemeDef> = {
     title: "Wetland Drought",
     href: "/climate/drought",
     summary:
-      "Deficits in water availability at each Ramsar Site, expressed as a standardised drought index relative to the site's own climate.",
+      "Deficits in water availability at each Ramsar Site, measured with the Wetland Drought Index (WDI) built from rainfall at several time scales.",
     definition: [
-      `Drought is measured with a 3-month standardised index (SPEI-3, or SPI-3 where evapotranspiration is unavailable) fitted to each site's ${BASELINE} baseline.`,
-      "A month is a drought month when the index is at or below −1.0 (moderate drought or worse); at or below −1.5 is severe, and at or below −2.0 extreme.",
+      "The Wetland Drought Index (WDI) is computed from the Standardised Precipitation Index (SPI) at multiple time scales and classified for Indian conditions.",
+      "Severity classes: mild 0 < WDI ≤ 2, moderate 2 < WDI ≤ 4, severe 4 < WDI ≤ 6, extreme WDI > 6.",
     ],
     recommendedMetrics: [
-      { key: "drought_months", label: "Drought months (index ≤ −1.0)", unit: "months/year" },
-      { key: "min_index", label: "Lowest 3-month index", unit: "index" },
+      { key: "drought_months", label: "Drought months", unit: "months/year" },
+      { key: "drought_events", label: "Drought events", unit: "events/year" },
     ],
   },
   "precipitation-extremes": {
@@ -51,8 +51,8 @@ export const climateThemeDefs: Record<ClimateThemeKey, ClimateThemeDef> = {
     summary:
       "Very heavy rainfall and prolonged dry spells at each Ramsar Site, using percentile thresholds from the site's own record.",
     definition: [
-      `A very wet day is a day whose rainfall exceeds the 95th percentile of wet-day (≥ 1 mm) rainfall at the site over ${BASELINE}.`,
-      "Dry spells are runs of consecutive days with less than 1 mm of rainfall.",
+      "A wet day has at least 2.5 mm of rainfall. Very wet and extremely wet days are days whose rainfall exceeds the 95th and 99th percentiles of wet-day rainfall at the site over 1951–2025.",
+      "Dry spells (CDD) are runs of consecutive days with no rainfall; wet spells (CWD) are runs of consecutive wet days, both counted within each year.",
     ],
     recommendedMetrics: [
       { key: "r95p", label: "Rainfall on very wet days (R95p)", unit: "mm/year" },
@@ -67,13 +67,13 @@ export const climateThemeDefs: Record<ClimateThemeKey, ClimateThemeDef> = {
     summary:
       "Spells of unusually high daily maximum temperature at each Ramsar Site, relative to that site's own climate.",
     definition: [
-      `A heat wave is a run of at least 3 consecutive days on which the daily maximum temperature exceeds the site's 90th percentile for that calendar day (15-day window, ${BASELINE}).`,
+      `A heat wave is a run of at least 3 consecutive days between April and June on which the daily maximum temperature exceeds the site's 90th percentile of April–June daily maximum temperature (${BASELINE}).`,
       "Percentile thresholds make the definition comparable across high-altitude, inland and coastal sites.",
     ],
     recommendedMetrics: [
       { key: "hw_events", label: "Heat-wave events", unit: "events/year" },
       { key: "hw_days", label: "Heat-wave days", unit: "days/year" },
-      { key: "hw_max_duration", label: "Longest heat wave", unit: "days" },
+      { key: "hw_intensity", label: "Peak heat-wave temperature", unit: "°C" },
     ],
   },
   "cold-waves": {
@@ -83,13 +83,13 @@ export const climateThemeDefs: Record<ClimateThemeKey, ClimateThemeDef> = {
     summary:
       "Spells of unusually low daily minimum temperature at each Ramsar Site, relative to that site's own climate.",
     definition: [
-      `A cold wave is a run of at least 3 consecutive days on which the daily minimum temperature falls below the site's 10th percentile for that calendar day (15-day window, ${BASELINE}).`,
+      `A cold wave is a run of at least 2 consecutive days between December and February on which the daily minimum temperature falls below the site's 10th percentile of December–February daily minimum temperature (${BASELINE}).`,
       "Percentile thresholds make the definition comparable across high-altitude, inland and coastal sites.",
     ],
     recommendedMetrics: [
-      { key: "cw_events", label: "Cold-wave events", unit: "events/year" },
-      { key: "cw_days", label: "Cold-wave days", unit: "days/year" },
-      { key: "cw_max_duration", label: "Longest cold wave", unit: "days" },
+      { key: "cw_events", label: "Cold-wave events", unit: "events/winter" },
+      { key: "cw_days", label: "Cold-wave days", unit: "days/winter" },
+      { key: "cw_intensity", label: "Lowest cold-wave temperature", unit: "°C" },
     ],
   },
 };
@@ -125,7 +125,7 @@ export type ClimateMetric = ClimateDataset["metrics"][number];
 
 // CLIMATE_DATA_DIR lets a deployment (or the backend pipeline) supply the
 // files from elsewhere; defaults to the repository's data/climate folder.
-const CLIMATE_DIR = process.env.CLIMATE_DATA_DIR ?? path.join(process.cwd(), "data", "climate");
+const CLIMATE_DIR = process.env.CLIMATE_DATA_DIR || path.join(process.cwd(), "data", "climate");
 
 /** Loads and validates data/climate/<theme>.json, or returns null if absent. */
 export function getClimateDataset(theme: ClimateThemeKey): ClimateDataset | null {

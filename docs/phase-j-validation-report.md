@@ -1,4 +1,4 @@
-# Phase J — Live Copernicus + GEE Scientific Validation Report
+# Phase J: Live Copernicus + GEE Scientific Validation Report
 
 **Status: BLOCKED. Live validation has not been performed.** This report records what was validated offline, what could not be validated and why, and the tooling prepared so the blocked steps can be run as soon as the inputs exist. No live or GEE result in this document is simulated or estimated.
 
@@ -222,7 +222,7 @@ Difference: UNRESOLVED.
 
 | Site | Index | GEE scene | SH scene | GEE date | SH date | GEE map | SH map | GEE points | SH points | MAD | Max AD | Classification |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| renuka / Sirpur / chilka / sundarban | NDCI, NDTI, NDWI, NDMI | — | — | — | — | — | — | — | — | — | — | **UNRESOLVED (no data)** |
+| renuka / Sirpur / chilka / sundarban | NDCI, NDTI, NDWI, NDMI | | | | | | | | | | | **UNRESOLVED (no data)** |
 
 Prepared: [`docs/validation/gee/phase-j-reference-export.js`](validation/gee/phase-j-reference-export.js) (Earth Engine Code Editor) exports:
 

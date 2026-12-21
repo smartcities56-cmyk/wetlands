@@ -1,12 +1,12 @@
 import { ArrowRight, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionTitle } from "@/components/ui/typography";
 import { climateThemes, ramsarCredit, referenceSources, siteConfig } from "@/config/site";
-import { BASELINE } from "@/lib/data/climate";
 import { getRamsarSummary } from "@/lib/data/ramsar";
 import { formatDate } from "@/lib/utils/format";
 
@@ -24,6 +24,42 @@ const RAMSAR_CRITERIA = [
   "Is an important source of food, spawning ground, nursery or migration path for fish.",
   "Regularly supports 1% of the individuals in a population of one species or subspecies of wetland-dependent non-avian animal.",
 ];
+
+/** Portal team, in display order. Members without a photo show their initials. */
+const TEAM: {
+  name: string;
+  roles: string[];
+  photo?: string;
+}[] = [
+  {
+    name: "Prof. Manish Kumar Goyal",
+    roles: [
+      "Chair Professor – BIS Standardization",
+      "Department of Civil Engineering · Indian Institute of Technology Indore",
+    ],
+    photo: "/images/team/manish-kumar-goyal.png",
+  },
+  {
+    name: "Dr. Vijay Jain",
+    roles: ["Former Research Associate, DST Center for Policy Research, IIT Indore"],
+    photo: "/images/team/vijay-jain.png",
+  },
+  {
+    name: "Ishita Vishwakarma",
+    roles: ["Technical Assistant, C-NARMADA, IIT Indore"],
+  },
+];
+
+function initials(name: string) {
+  return name
+    .replace(/^(Prof|Dr)\.\s*/i, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
 
 function ExternalA({ href, children }: { href: string; children: React.ReactNode }) {
   return (
@@ -66,7 +102,7 @@ export default function AboutPage() {
     {
       title: "Climate Monitoring",
       href: "/climate",
-      body: "Four climate hazards tracked at each site — wetland drought, precipitation extremes, heat waves and cold waves — shown as site maps, trends and tables.",
+      body: "Four climate hazards tracked at each site (wetland drought, precipitation extremes, heat waves and cold waves), shown as site maps, trends and tables.",
     },
     {
       title: "Water Quality",
@@ -229,9 +265,10 @@ export default function AboutPage() {
             <div className="rounded-md border border-border bg-card p-5">
               <h3 className="font-bold text-foreground">Climate indicators</h3>
               <p className="mt-2 text-sm leading-relaxed text-foreground/80">
-                Each hazard is measured against the site&apos;s own climate over the {BASELINE}{" "}
-                baseline, using percentile thresholds, so a high-altitude lake and a coastal lagoon
-                are compared on equal terms. Full definitions are given on each climate theme page.
+                Each hazard is measured against the site&apos;s own climate (percentile thresholds
+                for heat waves, cold waves and rainfall extremes, a standardised index for drought),
+                so a high-altitude lake and a coastal lagoon are compared on equal terms. Full
+                definitions and reference periods are given on each climate theme page.
               </p>
               <ul className="mt-3 space-y-1 text-sm">
                 {climateThemes.map((theme) => (
@@ -255,6 +292,44 @@ export default function AboutPage() {
           </div>
         </PageContainer>
       </section>
+
+      {/* Team */}
+      <PageContainer className="section-y">
+        <SectionTitle id="team">Team</SectionTitle>
+        <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {TEAM.map((member) => (
+            <li
+              key={member.name}
+              className="flex flex-col items-center rounded-md border border-border bg-card p-6 text-center"
+            >
+              {member.photo ? (
+                <div className="relative size-32 overflow-hidden rounded-full border border-border bg-muted">
+                  <Image
+                    src={member.photo}
+                    alt={`Portrait of ${member.name}`}
+                    fill
+                    sizes="8rem"
+                    className="object-cover object-top"
+                  />
+                </div>
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="flex size-32 items-center justify-center rounded-full border border-border bg-secondary text-3xl font-bold text-primary"
+                >
+                  {initials(member.name)}
+                </div>
+              )}
+              <h3 className="mt-4 text-base font-bold text-foreground">{member.name}</h3>
+              {member.roles.map((role) => (
+                <p key={role} className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                  {role}
+                </p>
+              ))}
+            </li>
+          ))}
+        </ul>
+      </PageContainer>
 
       {/* Credits */}
       <PageContainer className="section-y">

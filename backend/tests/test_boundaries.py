@@ -301,3 +301,14 @@ def test_raw_file_is_unchanged_by_build():
     before = hashlib.sha256(RAW.read_bytes()).hexdigest()
     b.load_rsis_raw(RAW)
     assert hashlib.sha256(Path(RAW).read_bytes()).hexdigest() == before
+
+
+def test_real_site_list_summaries_are_text():
+    # frontend/data/ramsar-sites.json stores each summary as a list of paragraphs.
+    from app.core.config import BACKEND_DIR
+    from app.services.wetlands.sites import load_sites
+
+    sites = load_sites(BACKEND_DIR.parent / "frontend" / "data" / "ramsar-sites.json")
+    assert len(sites) == 101
+    assert all(s.summary is None or isinstance(s.summary, str) for s in sites.values())
+    assert sites[1214].summary.startswith("Vembanad-Kol Wetland.")

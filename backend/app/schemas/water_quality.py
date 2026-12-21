@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -9,18 +9,37 @@ class LegendEntryRead(BaseModel):
     color: str
 
 
+class IndexClassRead(BaseModel):
+    name: str
+    # Upper bound of the class (mean <= max); None for the open upper class.
+    max: float | None
+    # Interval text, e.g. "≤ 0", "0 – 0.25", "> 0.5".
+    range: str
+    color: str
+    text: str
+
+
 class IndexDefinitionRead(BaseModel):
     key: str
     name: str
+    menu: str
+    purpose: str
     formula: str
     band_a: str
     band_b: str
+    band_note: str
+    reference: str
     gee_expression: str
     vis_min: float
     vis_max: float
     palette: list[str]
     gee_palette: list[str]
+    # Highest class first, as the map legend shows it.
     legend: list[LegendEntryRead]
+    chart_color: str
+    status_title: str
+    classes: list[IndexClassRead]
+    limits: str
 
 
 class SceneRead(BaseModel):
@@ -145,30 +164,80 @@ class ScenesResponse(BaseModel):
     selected_scene: SceneRead | None
 
 
+class CompositeRead(BaseModel):
+    """The scenes behind a most-recent-valid-pixel map composite."""
+
+    start: date
+    end_exclusive: date
+    # Sentinel-2 L2A tiles intersecting the ROI below the cloud threshold.
+    scene_count: int
+    first_acquired_at: datetime | None
+    last_acquired_at: datetime | None
+    rule: str
+
+
 class MapResponse(BaseModel):
     wetland: WetlandRef
     index: IndexDefinitionRead
+    composite: CompositeRead
     image: MapImage
     pixel_counts: PixelCounts
     value_summary: ValueSummary
     traceability: Traceability
 
 
+SeriesSource = Literal["observed", "wide", "interpolated", "seasonal", "copied"]
+
+
 class TimeSeriesPoint(BaseModel):
-    date: date
+    """One fixed window of the series."""
+
+    window_start: date
+    # Last day included in the window (the GEE CSV "Window_end").
+    window_end: date
+    # Middle of the window (the chart's x position).
+    mid: datetime
+    value: float | None
+    # Gap-filling step that gave the value; None only if the series has no value at all.
+    source: SeriesSource | None
+    # Sentinel-2 L2A tiles intersecting the ROI acquired in the window (any cloud cover);
+    # None when the Catalog API could not be read.
+    scene_count: int | None
+
+
+class SeriesWindowRead(BaseModel):
+    key: str
+    label: str
+    step: int
+    unit: str
+
+
+class SeriesSummary(BaseModel):
     mean: float
-    min: float | None
-    max: float | None
-    st_dev: float | None
-    valid_pixels: int
-    sample_count: int
-    # Catalog records of the Sentinel-2 tiles acquired that day (same UTC date).
-    scenes: list[SceneRead] = []
+    median: float
+    st_dev: float
+    min: float
+    max: float
+    total: int
+    # Windows per gap-filling source: observed, wide, interpolated, seasonal, copied.
+    counts: dict[str, int]
+
+
+class StatusClassRead(BaseModel):
+    title: str
+    name: str
+    color: str
+    text: str
 
 
 class TimeSeriesResponse(BaseModel):
     wetland: WetlandRef
     index: IndexDefinitionRead
+    window: SeriesWindowRead
     points: list[TimeSeriesPoint]
-    days_without_valid_pixels: int
+    # None when no window of the period has a value.
+    summary: SeriesSummary | None
+    status: StatusClassRead | None
+    # Shown with the statistics, e.g. when the seasonal fill was unavailable.
+    note: str | None = None
     traceability: Traceability

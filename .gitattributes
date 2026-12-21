@@ -1,0 +1,2 @@
+# Data files are checksummed (SHA-256 provenance); never convert line endings.
+backend/data/** -text

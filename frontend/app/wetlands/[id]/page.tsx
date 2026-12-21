@@ -20,7 +20,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/wetlands/[id]">): Promise<Metadata> {
   const { id } = await params;
   const site = getRamsarSite(Number(id));
-  return { title: site ? `${site.name} — Ramsar Site` : "Ramsar Site" };
+  return { title: site ? `${site.name} | Ramsar Site` : "Ramsar Site" };
 }
 
 /** 31.39628 → 31°23'46"N (seconds truncated, as on the Ramsar site pages) */
@@ -192,7 +192,7 @@ export default async function WetlandDetailPage({ params }: PageProps<"/wetlands
 
       <PageContainer className="grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:py-12">
         <div className="min-w-0 space-y-12">
-          <nav aria-label="On this page" className="-mb-4">
+          <nav aria-label="On this page" className="mb-8!">
             <ul className="flex flex-wrap gap-2">
               {sections.map((s) => (
                 <li key={s.id}>

@@ -11,7 +11,7 @@ import type { AdminDataset } from "@/lib/api/admin-types";
 import { requireAdmin } from "@/lib/auth/session";
 import { formatDate } from "@/lib/utils/format";
 
-export const metadata: Metadata = { title: "Datasets — Administration" };
+export const metadata: Metadata = { title: "Datasets | Administration" };
 
 const DONE: Record<string, string> = {
   publish: "Dataset published. The public page now shows this version.",
@@ -86,7 +86,7 @@ export default async function AdminDatasetsPage({ searchParams }: PageProps<"/ad
                   <td className="px-4 py-3">
                     {d.summary ? (
                       <p className="text-xs text-foreground/85">
-                        {d.summary.years ? `${d.summary.years[0]}–${d.summary.years[1]}` : "—"} ·{" "}
+                        {d.summary.years ? `${d.summary.years[0]}–${d.summary.years[1]}` : "n/a"} ·{" "}
                         {d.summary.siteCount} sites · {d.summary.metrics.length} indicator
                         {d.summary.metrics.length === 1 ? "" : "s"}
                         <br />
@@ -105,13 +105,13 @@ export default async function AdminDatasetsPage({ searchParams }: PageProps<"/ad
                         </ul>
                       </details>
                     ) : (
-                      "—"
+                      "n/a"
                     )}
                   </td>
                   <td className="px-4 py-3 text-xs whitespace-nowrap text-muted-foreground">
                     {formatDate(d.created_at)}
                     <br />
-                    {d.uploaded_by_username ?? "—"}
+                    {d.uploaded_by_username ?? "n/a"}
                   </td>
                   <td className="px-4 py-3 text-right">
                     {d.status === "PUBLISHED" ? (

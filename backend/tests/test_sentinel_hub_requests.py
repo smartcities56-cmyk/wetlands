@@ -10,7 +10,7 @@ from shapely.geometry import box, shape
 from app.core.config import Settings
 from app.processing.water_quality.indices import INDICES, IndexKey
 from app.services.copernicus import catalog, process, statistics
-from app.services.copernicus.catalog import Scene, select_least_cloudy
+from app.services.copernicus.catalog import Scene, below_cloud_threshold
 from app.services.copernicus.client import CopernicusClient
 
 ROI = box(85.30, 19.60, 85.40, 19.80)  # lon/lat test polygon
@@ -45,23 +45,13 @@ def _scene(item_id, day, cloud):
     return Scene(item_id, datetime(2023, 1, day, 5, tzinfo=UTC), cloud, None, None, None, 1.0)
 
 
-# --- scene selection (GEE .filter(lt(CLOUDY, 100)).sort(CLOUDY).first()) ---
+# --- collection filter (GEE .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', max))) ---
 
 
-def test_least_cloudy_is_selected():
-    scenes = [_scene("a", 1, 12.0), _scene("b", 2, 0.5), _scene("c", 3, 40.0)]
-    assert select_least_cloudy(scenes, 100).id == "b"
-
-
-def test_threshold_is_strict_and_missing_cloud_excluded():
-    scenes = [_scene("full", 1, 100.0), _scene("none", 2, None)]
-    assert select_least_cloudy(scenes, 100) is None
-    assert select_least_cloudy([_scene("x", 1, 30.0)], 30) is None
-
-
-def test_ties_resolved_by_earliest_acquisition():
-    scenes = [_scene("later", 9, 0.0), _scene("earlier", 2, 0.0)]
-    assert select_least_cloudy(scenes, 100).id == "earlier"
+def test_cloud_threshold_is_strict_and_missing_cloud_excluded():
+    scenes = [_scene("a", 1, 12.0), _scene("full", 2, 100.0), _scene("none", 3, None)]
+    assert [s.id for s in below_cloud_threshold(scenes, 100)] == ["a"]
+    assert below_cloud_threshold([_scene("x", 1, 30.0)], 30) == []
 
 
 def test_catalog_search_paginates_filters_dates_and_footprints():
@@ -94,36 +84,34 @@ def test_catalog_search_paginates_filters_dates_and_footprints():
     assert "next" not in requests[0] and requests[1]["next"] == 100
 
 
-# --- Statistical API (GEE ui.Chart.image.series, mean, scale 1000) ---
+# --- Statistical API (GEE windowMean: masked median per window, ROI mean at the series scale) ---
 
 
-def test_statistics_request_reproduces_gee_chart_settings():
+def test_statistics_request_reproduces_gee_series_settings():
     body = statistics.build_statistics_request(
-        INDICES[IndexKey.NDWI], ROI, date(2022, 11, 1), date(2023, 1, 1), 100.0
+        INDICES[IndexKey.NDWI], ROI, date(2023, 8, 3), date(2024, 8, 2), "P5D", 241
     )
     bounds = body["input"]["bounds"]
     assert bounds["properties"]["crs"] == "http://www.opengis.net/def/crs/EPSG/0/32645"
-    # Geometry is sent in UTM metres (so resx=1000 means 1000 m), not degrees.
+    # Geometry is sent in UTM metres (so resx is in metres), not degrees.
     assert shape(bounds["geometry"]).bounds[0] > 100_000
     data = body["input"]["data"][0]
     assert data["type"] == "sentinel-2-l2a"
-    assert data["processing"] == {"harmonizeValues": True, "downsampling": "BILINEAR"}
-    assert data["dataFilter"] == {"maxCloudCoverage": 100.0}
+    assert "dataFilter" not in data  # no tile-level cloud filter, as GEE
+    assert data["processing"] == {
+        "harmonizeValues": True,
+        "upsampling": "NEAREST",
+        "downsampling": "NEAREST",
+    }
     aggregation = body["aggregation"]
     assert aggregation["timeRange"] == {
-        "from": "2022-11-01T00:00:00Z",
-        "to": "2023-01-01T00:00:00Z",
+        "from": "2023-08-03T00:00:00Z",
+        "to": "2024-08-02T00:00:00Z",
     }
-    assert aggregation["aggregationInterval"] == {"of": "P1D"}
-    assert (aggregation["resx"], aggregation["resy"]) == (1000.0, 1000.0)
-    assert "SCL" not in aggregation["evalscript"]  # charts are unmasked, as in GEE
-
-
-def test_year_chunks_cover_range_without_overlap():
-    chunks = statistics.year_chunks(date(2022, 11, 1), date(2026, 5, 30))
-    assert chunks[0] == (date(2022, 11, 1), date(2023, 1, 1))
-    assert chunks[-1] == (date(2026, 1, 1), date(2026, 5, 30))
-    assert all(a[1] == b[0] for a, b in zip(chunks, chunks[1:], strict=False))
+    assert aggregation["aggregationInterval"] == {"of": "P5D"}
+    assert (aggregation["resx"], aggregation["resy"]) == (241, 241)
+    script = aggregation["evalscript"]
+    assert "[0, 1, 3, 8, 9, 10, 11]" in script and 'mosaicking: "ORBIT"' in script
 
 
 def _interval(day, stats=None, error=None):
@@ -137,70 +125,67 @@ def _interval(day, stats=None, error=None):
 
 def test_parse_interval_valid_empty_and_error():
     valid = statistics.parse_interval(
-        _interval(
-            "2023-02-03",
-            {
-                "min": -0.2,
-                "max": 0.4,
-                "mean": 0.1,
-                "stDev": 0.05,
-                "sampleCount": 20,
-                "noDataCount": 5,
-            },
-        )
+        _interval("2023-02-03", {"mean": 0.1, "sampleCount": 20, "noDataCount": 5})
     )
-    assert valid.date == date(2023, 2, 3) and valid.mean == 0.1 and valid.valid_pixels == 15
+    assert valid == (date(2023, 2, 3), 0.1)
     empty = _interval("2023-02-08", {"mean": "NaN", "sampleCount": 20, "noDataCount": 20})
-    assert statistics.parse_interval(empty) is None
+    assert statistics.parse_interval(empty) == (date(2023, 2, 8), None)
     assert statistics.parse_interval(_interval("2023-02-13", error="boom")) == "2023-02-13: boom"
 
 
-def test_fetch_time_series_merges_chunks():
-    bodies = [
-        {
-            "data": [
-                _interval("2022-12-01", {"mean": 0.2, "sampleCount": 4, "noDataCount": 0}),
-                _interval("2022-12-06", {"mean": "NaN", "sampleCount": 4, "noDataCount": 4}),
-            ]
-        },
-        {"data": [_interval("2023-01-05", {"mean": -0.1, "sampleCount": 4, "noDataCount": 1})]},
-    ]
+def test_fetch_interval_means_and_single_window_mean():
     calls: list[dict] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(json.loads(request.content))
-        return httpx.Response(200, json=bodies[len(calls) - 1])
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    _interval("2022-12-01", {"mean": 0.2, "sampleCount": 4, "noDataCount": 0}),
+                    _interval("2022-12-06", {"mean": "NaN", "sampleCount": 4, "noDataCount": 4}),
+                    _interval("2022-12-11", error="boom"),
+                ]
+            },
+        )
 
-    series = statistics.fetch_time_series(
-        _client(handler), INDICES[IndexKey.NDCI], ROI, date(2022, 11, 1), date(2023, 2, 1), 100
+    client = _client(handler)
+    index = INDICES[IndexKey.NDCI]
+    result = statistics.fetch_interval_means(
+        client, index, ROI, date(2022, 12, 1), date(2022, 12, 16), "P5D", 20
     )
-    assert len(calls) == 2
-    assert [(o.date, o.mean) for o in series.observations] == [
-        (date(2022, 12, 1), 0.2),
-        (date(2023, 1, 5), -0.1),
-    ]
-    assert series.days_without_valid_pixels == 1
+    assert result.means == {date(2022, 12, 1): 0.2, date(2022, 12, 6): None}
+    assert result.interval_errors == ["2022-12-11: boom"]
+
+    # Wider search window: one interval of exactly the span.
+    value, errors = statistics.window_mean(
+        client, index, ROI, date(2022, 12, 1), date(2022, 12, 26), 20
+    )
+    assert value == 0.2 and errors == ["2022-12-11: boom"]
+    assert calls[1]["aggregation"]["aggregationInterval"] == {"of": "P25D"}
 
 
-# --- Process API (GEE makemap*: selected image, clipped to ROI) ---
+# --- Process API (GEE buildIndexComposite: most recent valid pixel, clipped to ROI) ---
 
 
-def test_map_request_targets_selected_acquisition_and_masks_clouds():
+def test_map_request_covers_composite_period_and_masks_clouds():
     grid = process.raster_grid(ROI)
-    acquired = datetime(2024, 3, 10, 4, 55, 21, tzinfo=UTC)
-    body = process.build_map_request(INDICES[IndexKey.NDMI], ROI, acquired, grid)
+    body = process.build_map_request(
+        INDICES[IndexKey.NDMI], ROI, date(2025, 6, 1), date(2026, 10, 31), 100.0, grid
+    )
     bounds = body["input"]["bounds"]
     assert bounds["properties"]["crs"] == "http://www.opengis.net/def/crs/EPSG/0/3857"
     data = body["input"]["data"][0]
-    assert data["dataFilter"]["timeRange"] == {
-        "from": "2024-03-10T04:25:21Z",
-        "to": "2024-03-10T05:25:21Z",
+    assert data["dataFilter"] == {
+        "timeRange": {"from": "2025-06-01T00:00:00Z", "to": "2026-10-31T00:00:00Z"},
+        "maxCloudCoverage": 100.0,
+        "mosaickingOrder": "mostRecent",
     }
     assert data["processing"] == {"harmonizeValues": True}
     assert body["output"]["responses"][0]["format"]["type"] == "image/tiff"
     script = body["evalscript"]
-    assert '"B08", "B11", "SCL", "dataMask"' in script
-    assert "[8, 9, 10]" in script
+    assert '"B08", "B11", "CLD", "SNW", "SCL", "dataMask"' in script
+    assert "[3, 10]" in script and 'mosaicking: "ORBIT"' in script
 
 
 def test_raster_grid_native_resolution_and_size_cap():

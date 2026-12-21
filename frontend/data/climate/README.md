@@ -26,7 +26,7 @@ If a file is missing, its page shows a "dataset not loaded" notice. The portal n
       "key": "hw_days",
       "label": "Heat-wave days",
       "unit": "days/year",
-      "description": "Optional — shown under the metric selector.",
+      "description": "Optional. Shown under the metric selector.",
       "values": {
         "2441": [null, null, null],   // Ramsar Site no. → one value per entry in "years"
         "229":  [null, null, null]
@@ -47,13 +47,17 @@ Rules:
 
 ## Agreed indicator definitions
 
-All definitions are percentile-based, following the WMO/ETCCDI approach, and use each site's own **1991–2020** baseline. They are shown on each theme page.
+These are the definitions of the datasets supplied by the project team (see 'Indices Terminology.docx' in backend/data). They are shown on each theme page.
 
 | Theme | Definition | Recommended metrics (`key`, unit) |
 |---|---|---|
-| Heat waves | ≥ 3 consecutive days with daily **Tmax above the 90th percentile** for that calendar day (15-day centred window) | `hw_events` events/year · `hw_days` days/year · `hw_max_duration` days |
-| Cold waves | ≥ 3 consecutive days with daily **Tmin below the 10th percentile** for that calendar day (15-day centred window) | `cw_events` events/year · `cw_days` days/year · `cw_max_duration` days |
-| Precipitation extremes | Very wet day = rainfall above the **95th percentile of wet-day (≥ 1 mm) rainfall**; dry spell = run of days with < 1 mm | `r95p` mm/year · `rx1day` mm · `cdd` days |
-| Wetland drought | 3-month standardised index (**SPEI-3**, or SPI-3 without evapotranspiration) fitted to the baseline; drought month = index ≤ −1.0 | `drought_months` months/year · `min_index` index |
+| Heat waves | ≥ 3 consecutive April–June days with daily **Tmax above the 90th percentile** of April–June Tmax (1991–2020) | `hw_events` events/year · `hw_days` days/year · `hw_intensity` °C |
+| Cold waves | ≥ 2 consecutive December–February days with daily **Tmin below the 10th percentile** of December–February Tmin (1991–2020); winters labelled by their January–February year | `cw_events` events/winter · `cw_days` days/winter · `cw_intensity` °C |
+| Precipitation extremes | Wet day ≥ 2.5 mm; very wet day = rainfall above the **95th percentile of wet-day rainfall over 1951–2025** (supplied dataset); dry spell = run of days with 0 mm | `r95p` `r99p` mm/year · `rx1day` mm · `r10mm` days/year · `sdii` mm/day · `prcptot` mm/year · `cdd` `cwd` days |
+| Wetland drought | **Wetland Drought Index** (WDI) from multi-scale SPI; mild 0–2, moderate 2–4, severe 4–6, extreme > 6 | `drought_months` months/year · `drought_events` events/year · `drought_mild` … `drought_extreme` months/year |
 
 Use these keys where possible so the pages stay consistent across themes. Other metrics are also accepted.
+
+`precipitation-extremes.json` is generated from the supplied indices with `python -m app.tools.import_precipitation_extremes` (backend); see that tool for the definitions verified against the daily data and the values left as `null`.
+
+`heat-waves.json`, `cold-waves.json` and `wetland-drought.json` are generated from the supplied output archives with `python -m app.tools.import_climate_outputs` (backend).

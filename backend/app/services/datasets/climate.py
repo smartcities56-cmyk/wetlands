@@ -25,7 +25,7 @@ CLIMATE_THEMES: dict[str, str] = {
     "cold-waves": "Cold Waves",
 }
 
-# Stop reporting after this many problems — enough to fix a file, not a flood.
+# Stop reporting after this many problems: enough to fix a file, not a flood.
 _MAX_ERRORS = 50
 
 

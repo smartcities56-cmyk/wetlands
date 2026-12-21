@@ -5,11 +5,11 @@ GEE computes every map and chart over a FeatureCollection asset per wetland
 Those polygons are required input; a point with an arbitrary buffer is never
 substituted. A site's geometry status is one of:
 
-- available  — a valid exported polygon is present;
-- missing    — the site has a GEE ROI asset but its polygon hasn't been exported yet;
-- invalid    — a file is present but failed validation (reason given);
-- no_gee_roi — the GEE application has no ROI for this site;
-- mapping_uncertain — (analysis policy) a polygon exists but its Ramsar mapping is
+- available: a valid exported polygon is present;
+- missing: the site has a GEE ROI asset but its polygon hasn't been exported yet;
+- invalid: a file is present but failed validation (reason given);
+- no_gee_roi: the GEE application has no ROI for this site;
+- mapping_uncertain: (analysis policy) a polygon exists but its Ramsar mapping is
   uncertain, so it is not used for GEE-comparison analysis.
 """
 

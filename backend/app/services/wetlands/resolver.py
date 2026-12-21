@@ -2,7 +2,7 @@
 
 Sources, kept separate:
 - provided_roi : the provided dataset (India Ramsar Sites September 2026; RSIS-derived)
-- imported_roi : team-supplied ROI shapefiles (2026-09-30; only with a verified mapping)
+- imported_roi : team-supplied ROI shapefiles/GeoJSON (only with a verified mapping)
 - gee_roi      : the existing GEE application's ROI (only with a verified mapping)
 
 Policy (approved 2026-09-25; imported_roi added 2026-09-30):
@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from shapely import Geometry
 
-from app.services.wetlands.imported import lookup_imported
+from app.services.wetlands.imported import ImportedEntry, lookup_imported
 from app.services.wetlands.provided import lookup_provided
 from app.services.wetlands.roi import RoiManifestEntry, lookup_roi
 
@@ -29,17 +29,26 @@ PROVIDED_PROVENANCE = (
     "ramsar_sdi:features_published within 8 mm); not a GEE ROI"
 )
 GEE_PROVENANCE = "Existing GEE application ROI (exported asset); not an official Ramsar boundary"
-IMPORTED_PROVENANCE = (
-    "Imported ROI: shapefile supplied by the project team (2026-09-30); not a GEE ROI and "
-    "not an official Ramsar boundary"
-)
 _ORIGIN_NOTES = {
     "rsis_feature": "RSIS feature",
     "rsis_feature_repaired_by_supplier": (
         "RSIS feature, self-intersection repaired by the supplier before supply"
     ),
+    "rsis_feature_repaired_here": (
+        "RSIS feature, self-intersection repaired by this application (make_valid) at the "
+        "project team's request"
+    ),
     "supplied_shapefile": "supplied shapefile; GEE origin not established",
+    "supplied_geojson": "supplied GeoJSON file; GEE origin not established",
 }
+
+
+def imported_provenance(entry: ImportedEntry) -> str:
+    kind = "GeoJSON file" if entry.origin == "supplied_geojson" else "shapefile"
+    return (
+        f"Imported ROI: {kind} supplied by the project team ({entry.supplied}); not a GEE ROI "
+        "and not an official Ramsar boundary"
+    )
 
 
 @dataclass(frozen=True)
@@ -106,7 +115,7 @@ def _imported(site_id: int) -> tuple[ResolvedRoi | None, dict[str, Any]]:
         ResolvedRoi(
             site_id=site_id,
             source="imported_roi",
-            provenance=f"{IMPORTED_PROVENANCE} ({_ORIGIN_NOTES[entry.origin]})",
+            provenance=f"{imported_provenance(entry)} ({_ORIGIN_NOTES[entry.origin]})",
             geometry=roi.geometry,
             version=roi.version or "",
             file=entry.file,

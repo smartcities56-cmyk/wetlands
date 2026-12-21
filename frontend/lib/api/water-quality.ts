@@ -8,7 +8,7 @@ import type { IndexKey, MapResponse, RoiFeature, TimeSeriesResponse } from "@/ty
 
 export type ErrorKind =
   | "boundary" // HTTP 409: no validated analysis polygon for the site
-  | "no_scenes" // no Sentinel-2 scene matched the filters
+  | "no_scenes" // no Sentinel-2 scene in the composite period
   | "not_configured" // satellite service not configured on the server
   | "service" // Sentinel Hub / Copernicus failure, rate limit or timeout
   | "invalid_request"
@@ -73,30 +73,21 @@ async function getJson<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+/**
+ * Periods, cloud rules and the 5-day window are fixed by the backend (as in the
+ * reference application), so a request is only the site and the index.
+ */
 export type AnalysisParams = {
   siteId: number;
   index: IndexKey;
-  start: string;
-  end: string;
-  maxCloud: number;
 };
 
-function query(p: AnalysisParams) {
-  return new URLSearchParams({
-    start: p.start,
-    end: p.end,
-    max_cloud: String(p.maxCloud),
-  }).toString();
-}
-
 export function fetchIndexMap(p: AnalysisParams) {
-  return getJson<MapResponse>(`/water-quality/${p.siteId}/${p.index}/map?${query(p)}`);
+  return getJson<MapResponse>(`/water-quality/${p.siteId}/${p.index}/map`);
 }
 
 export function fetchIndexTimeSeries(p: AnalysisParams) {
-  return getJson<TimeSeriesResponse>(
-    `/water-quality/${p.siteId}/${p.index}/timeseries?${query(p)}`,
-  );
+  return getJson<TimeSeriesResponse>(`/water-quality/${p.siteId}/${p.index}/timeseries`);
 }
 
 /** The polygon the analysis uses (roi=analysis). */
@@ -105,5 +96,5 @@ export function fetchAnalysisBoundary(siteId: number) {
 }
 
 export function geotiffUrl(p: AnalysisParams) {
-  return `${env.apiUrl}/api/v1/water-quality/${p.siteId}/${p.index}/map.tif?${query(p)}`;
+  return `${env.apiUrl}/api/v1/water-quality/${p.siteId}/${p.index}/map.tif`;
 }

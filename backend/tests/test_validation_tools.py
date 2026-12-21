@@ -7,7 +7,7 @@ import pytest
 
 from app.tools import live_validation, validate_rois
 from tests.conftest import ROI_DIR
-from tests.test_water_quality_api import TILE, FakeSentinelHub
+from tests.test_water_quality_api import FakeSentinelHub
 
 RING = [[85.345, 19.695], [85.355, 19.695], [85.355, 19.705], [85.345, 19.705], [85.345, 19.695]]
 
@@ -67,31 +67,18 @@ def test_live_validation_run_and_gee_comparison(chilika_roi, tmp_path, monkeypat
         [
             {
                 "image_id": "x",
-                "time_start": "2024-03-10T04:55:21Z",
+                "time_start": "2025-08-15T04:55:21Z",
                 "mgrs_tile": "45QTE",
-                "cloudy_pixel_percentage": "0.4",
-            }
-        ],
-    )
-    write(
-        "map_selection_chilka.csv",
-        [
-            {
-                "index": "NDWI",
-                "image_id": "x",
-                "time_start": "2024-03-10T04:55:21Z",
-                "mgrs_tile": "45QTE",
-                "qa60_unmasked_pixels_in_roi": "12",
-                "index_valid_pixels_in_roi_20m": "300",
+                "cloudy_pixel_percentage": "2.0",
             }
         ],
     )
     write(
         "series_chilka_NDWI.csv",
         [
-            {"time_start": "2024-03-10T04:55:21Z", "mean": "0.2"},
-            {"time_start": "2025-03-10T04:55:21Z", "mean": "0.3"},
-            {"time_start": "2025-03-10T04:55:30Z", "mean": "0.31"},  # second granule same day
+            # The GEE app's CSV download (Window_start, ..., Value).
+            {"Window_start": "2023-11-01", "Value": "0.2"},
+            {"Window_start": "1999-01-01", "Value": "0.3"},  # not in the portal series
         ],
     )
 
@@ -99,8 +86,8 @@ def test_live_validation_run_and_gee_comparison(chilika_roi, tmp_path, monkeypat
     chilika = report["sites"]["chilka"]
     assert report["sites"]["renuka"]["roi"] == "roi_missing"
     assert chilika["roi"] == "gee_roi"  # Chilika has no provided polygon; GEE fixture used
-    assert chilika["catalog"]["selected"]["id"] == TILE
-    assert chilika["axis_probe"]["lonlat"]["items"] == 2
+    assert chilika["catalog"]["composite_scenes"] >= 1
+    assert chilika["axis_probe"]["lonlat"]["items"] == 3
     ndwi_map = chilika["maps"]["NDWI"]
     assert ndwi_map["raster_contains_roi_bbox"] and ndwi_map["raster_contains_rsis_point"]
     assert ndwi_map["json_response_bytes"] > ndwi_map["png_data_uri_chars"]
@@ -108,8 +95,7 @@ def test_live_validation_run_and_gee_comparison(chilika_roi, tmp_path, monkeypat
 
     comparison = chilika["gee_comparison"]
     assert comparison["cloud_cover"]["identical_count"] == 1
-    assert comparison["map_selection"]["gee_tile"] == "45QTE"
     series = comparison["series"]["NDWI"]
-    assert series["gee_multi_granule_days"] == 1
-    assert series["comparable_single_granule_days"] == 1
-    assert series["max_abs_diff"] == pytest.approx(0.05)  # |0.25 (mock) - 0.2|
+    assert series["gee_windows"] == 2 and series["compared_windows"] == 1
+    assert series["windows_only_in_gee"] == 1
+    assert series["max_abs_diff"] == pytest.approx(0.2)  # 2023-11-01 is a wide (0.4) window

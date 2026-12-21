@@ -27,7 +27,7 @@ export function UploadForm({
       {dataset?.status === "FAILED" ? (
         <FormMessage
           tone="error"
-          title={`“${dataset.original_filename}” was not published — ${dataset.validation_errors?.length ?? 0} problem(s) found`}
+          title={`“${dataset.original_filename}” was not published: ${dataset.validation_errors?.length ?? 0} problem(s) found`}
           items={dataset.validation_errors ?? []}
         >
           <p className="mt-0.5">

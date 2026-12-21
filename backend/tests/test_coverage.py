@@ -27,7 +27,6 @@ MISSING_26 = {
     2078,
 }
 INVALID_3 = {2408, 2413, 2548}
-UNCERTAIN_6 = {230, 1207, 1208, 1209, 1210, 2078}
 FIELDS = {
     "ramsar_id",
     "name",
@@ -54,12 +53,11 @@ def test_coverage_report_lists_every_master_site_with_required_fields():
 
 def test_coverage_totals_and_unavailable_sites():
     totals = COVERAGE["totals"]
-    assert totals["analysis_available"] == 93
-    assert totals["by_source"] == {"provided_roi": 72, "imported_roi": 21, "gee_roi": 0}
-    unavailable = {r["ramsar_id"] for r in COVERAGE["sites"] if not r["analysis_available"]}
-    # Imported ROIs (supplied 2026-09-30) cover the rest; these remain: uncertain mapping (6),
-    # Vembanad-Kol (nothing supplied) and Kazhuveli (invalid in every source).
-    assert unavailable == UNCERTAIN_6 | {1214, 2548}
+    assert totals["analysis_available"] == 101
+    assert totals["by_source"] == {"provided_roi": 72, "imported_roi": 29, "gee_roi": 0}
+    # Imported ROIs cover every site without a valid provided ROI, including the 6 mappings
+    # confirmed by the project team and Kazhuveli (repaired here at their request).
+    assert all(r["analysis_available"] for r in COVERAGE["sites"])
     for row in COVERAGE["sites"]:
         if row["analysis_available"]:
             assert row["selected_analysis_source"] and row["provenance"]

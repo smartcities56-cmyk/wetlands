@@ -11,7 +11,7 @@ import type { AdminDataset, ClimateThemeStatus } from "@/lib/api/admin-types";
 import { requireAdmin } from "@/lib/auth/session";
 import { formatDate } from "@/lib/utils/format";
 
-export const metadata: Metadata = { title: "Dashboard — Administration" };
+export const metadata: Metadata = { title: "Dashboard | Administration" };
 
 export default async function AdminDashboardPage({ searchParams }: PageProps<"/admin/dashboard">) {
   const { token } = await requireAdmin();
@@ -72,12 +72,12 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/a
                     <dd>
                       {published.summary.years
                         ? `${published.summary.years[0]}–${published.summary.years[1]}`
-                        : "—"}
+                        : "n/a"}
                     </dd>
                     <dt className="text-muted-foreground">Sites</dt>
                     <dd>{published.summary.siteCount} of 101</dd>
                     <dt className="text-muted-foreground">Published</dt>
-                    <dd>{published.published_at ? formatDate(published.published_at) : "—"}</dd>
+                    <dd>{published.published_at ? formatDate(published.published_at) : "n/a"}</dd>
                   </dl>
                 ) : (
                   <p className="mt-3 text-sm text-muted-foreground">
@@ -129,7 +129,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/a
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-foreground">{d.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {formatDate(d.created_at)} · {d.uploaded_by_username ?? "—"}
+                    {formatDate(d.created_at)} · {d.uploaded_by_username ?? "n/a"}
                   </p>
                 </div>
                 <StatusBadge status={d.status} />

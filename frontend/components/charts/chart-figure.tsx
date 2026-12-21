@@ -52,7 +52,7 @@ export function ChartFigure({
                       <tr key={i} className="even:bg-muted/60">
                         {row.map((cell, j) => (
                           <td key={j} className="px-2 py-1 tabular-nums">
-                            {cell ?? "—"}
+                            {cell ?? "n/a"}
                           </td>
                         ))}
                       </tr>

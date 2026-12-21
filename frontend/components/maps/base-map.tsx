@@ -16,7 +16,7 @@ interface BaseMapProps {
 /**
  * India map container. Wetland points, boundaries, and overlay layers are
  * added by wrapping components via deck.gl's MapboxOverlay control in a
- * future step — this component only owns the base MapLibre instance.
+ * future step; this component only owns the base MapLibre instance.
  */
 export function BaseMap({ initialViewState, styleUrl, className }: BaseMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -52,7 +52,7 @@ export function BaseMap({ initialViewState, styleUrl, className }: BaseMapProps)
           "flex h-full min-h-64 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground"
         }
       >
-        Map placeholder — set NEXT_PUBLIC_MAP_STYLE_URL to render the base map.
+        Map placeholder: set NEXT_PUBLIC_MAP_STYLE_URL to render the base map.
       </div>
     );
   }

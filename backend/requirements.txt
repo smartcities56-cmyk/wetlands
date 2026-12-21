@@ -7,7 +7,7 @@ email-validator>=2.2,<3.0
 python-multipart>=0.0.12
 
 # --- Database ---
-sqlalchemy>=2.0,<3.0
+sqlalchemy>=2.0,<2.1  # 2.1 breaks geoalchemy2 0.15 (ColumnCollection)
 alembic>=1.13,<2.0
 psycopg[binary]>=3.2,<4.0
 geoalchemy2>=0.15,<0.16

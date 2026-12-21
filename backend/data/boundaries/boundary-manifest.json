@@ -100,7 +100,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "229.geojson",
@@ -165,16 +165,16 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "230.geojson",
         "source_archive": "Keoladeo_National_Park_and_Ajan_Bande.zip",
         "origin": "supplied_shapefile",
         "origin_evidence": "Attributes ['Name', 'serial_num'] only (no Ramsar or RSIS identifier). The archive is named after GEE asset projects/ee-ramsarwetlands5/assets/Keoladeo_National_Park_and_Ajan_Bande, but GEE origin of the geometry is not established.",
-        "mapping": "manual_uncertain",
-        "mapping_status": "uncertain",
-        "mapping_evidence": "Archive name equals GEE asset 'Keoladeo_National_Park_and_Ajan_Bande'; that asset's mapping: No site number or area in the GEE description; asset name adds 'Ajan Bande', so the polygon may extend beyond the Ramsar site.",
+        "mapping": "manual_confirmed",
+        "mapping_status": "verified",
+        "mapping_evidence": "Archive name equals GEE asset 'Keoladeo_National_Park_and_Ajan_Bande'; that asset's mapping: No site number or area in the GEE description; asset name adds 'Ajan Bande', so the polygon may extend beyond the Ramsar site. Confirmed as the correct polygon for this site by the project team (2026-10-14).",
         "crs": "EPSG:4326 (declared CRS84)",
         "version": "imported-45d0c38de622",
         "geometry_sha256": "bddd4e4db9ad6bf20aec364a5b3db24f9515daf6cb95c6693c04289b374f0eac",
@@ -207,9 +207,9 @@
           "reason": "Official boundary status: missing_authoritative_boundary."
         },
         "water_quality": {
-          "source": null,
-          "status": "unavailable",
-          "reason": "provided: The provided ROI dataset has no polygon for this Ramsar site. imported: The imported ROI Keoladeo_National_Park_and_Ajan_Bande.zip exists but its mapping to Ramsar site 230 is uncertain: Archive name equals GEE asset 'Keoladeo_National_Park_and_Ajan_Bande'; that asset's mapping: No site number or area in the GEE description; asset name adds 'Ajan Bande', so the polygon may extend beyond the Ramsar site. gee: The polygon for GEE asset projects/ee-ramsarwetlands5/assets/Keoladeo_National_Park_and_Ajan_Bande has not been exported yet."
+          "source": "imported_roi",
+          "status": "available",
+          "reason": null
         }
       }
     },
@@ -230,7 +230,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "461.geojson",
@@ -295,7 +295,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "462.geojson",
@@ -360,7 +360,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "463.geojson",
@@ -425,7 +425,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "464.geojson",
@@ -490,7 +490,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1160.geojson",
@@ -555,7 +555,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1161.geojson",
@@ -620,7 +620,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1204.geojson",
@@ -685,7 +685,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1205.geojson",
@@ -750,7 +750,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1206.geojson",
@@ -815,16 +815,16 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1207.geojson",
         "source_archive": "Deepor_Beel_Bird_Sanctuary.zip",
         "origin": "supplied_shapefile",
         "origin_evidence": "Attributes ['Name', 'serial_num'] only (no Ramsar or RSIS identifier). The archive is named after GEE asset projects/ee-ramsarwetlands5/assets/Deepor_Beel_Bird_Sanctuary, but GEE origin of the geometry is not established.",
-        "mapping": "manual_uncertain",
-        "mapping_status": "uncertain",
-        "mapping_evidence": "Archive name equals GEE asset 'Deepor_Beel_Bird_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset names the Bird Sanctuary, whose boundary may differ from the Ramsar site.",
+        "mapping": "manual_confirmed",
+        "mapping_status": "verified",
+        "mapping_evidence": "Archive name equals GEE asset 'Deepor_Beel_Bird_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset names the Bird Sanctuary, whose boundary may differ from the Ramsar site. Confirmed as the correct polygon for this site by the project team (2026-10-14).",
         "crs": "EPSG:4326 (declared CRS84)",
         "version": "imported-a9b8a3dd62d4",
         "geometry_sha256": "c735e09f4a4b6f5683ab4853345fe12a82352df7ad0d5fb071d60b0bb4f558b7",
@@ -857,9 +857,9 @@
           "reason": "Official boundary status: missing_authoritative_boundary."
         },
         "water_quality": {
-          "source": null,
-          "status": "unavailable",
-          "reason": "provided: The provided ROI dataset has no polygon for this Ramsar site. imported: The imported ROI Deepor_Beel_Bird_Sanctuary.zip exists but its mapping to Ramsar site 1207 is uncertain: Archive name equals GEE asset 'Deepor_Beel_Bird_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset names the Bird Sanctuary, whose boundary may differ from the Ramsar site. gee: The polygon for GEE asset projects/ee-ramsarwetlands5/assets/Deepor_Beel_Bird_Sanctuary has not been exported yet."
+          "source": "imported_roi",
+          "status": "available",
+          "reason": null
         }
       }
     },
@@ -880,16 +880,16 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1208.geojson",
         "source_archive": "east_kolkata.zip",
         "origin": "supplied_shapefile",
         "origin_evidence": "Attributes ['Name', 'serial_num'] only (no Ramsar or RSIS identifier). The archive is named after GEE asset projects/ee-ramsarwetlands5/assets/east_kolkata, but GEE origin of the geometry is not established.",
-        "mapping": "manual_uncertain",
-        "mapping_status": "uncertain",
-        "mapping_evidence": "Archive name equals GEE asset 'east_kolkata'; that asset's mapping: No site number or area in the GEE description; identity from name/state only.",
+        "mapping": "manual_confirmed",
+        "mapping_status": "verified",
+        "mapping_evidence": "Archive name equals GEE asset 'east_kolkata'; that asset's mapping: No site number or area in the GEE description; identity from name/state only. Confirmed as the correct polygon for this site by the project team (2026-10-14).",
         "crs": "EPSG:4326 (declared CRS84)",
         "version": "imported-04dde1e5fbcf",
         "geometry_sha256": "c82914c1b1dbe2b6c189387aabcb7681f6cbbb8cf97cadaf503fb8e6288d0df5",
@@ -922,9 +922,9 @@
           "reason": "Official boundary status: missing_authoritative_boundary."
         },
         "water_quality": {
-          "source": null,
-          "status": "unavailable",
-          "reason": "provided: The provided ROI dataset has no polygon for this Ramsar site. imported: The imported ROI east_kolkata.zip exists but its mapping to Ramsar site 1208 is uncertain: Archive name equals GEE asset 'east_kolkata'; that asset's mapping: No site number or area in the GEE description; identity from name/state only. gee: The polygon for GEE asset projects/ee-ramsarwetlands5/assets/east_kolkata has not been exported yet."
+          "source": "imported_roi",
+          "status": "available",
+          "reason": null
         }
       }
     },
@@ -945,16 +945,16 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1209.geojson",
         "source_archive": "Kolleru_Lake_Wildlife_Sanctuary.zip",
         "origin": "supplied_shapefile",
         "origin_evidence": "Attributes ['Name', 'serial_num'] only (no Ramsar or RSIS identifier). The archive is named after GEE asset projects/ee-ramsarwetlands5/assets/Kolleru_Lake_Wildlife_Sanctuary, but GEE origin of the geometry is not established.",
-        "mapping": "manual_uncertain",
-        "mapping_status": "uncertain",
-        "mapping_evidence": "Archive name equals GEE asset 'Kolleru_Lake_Wildlife_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset names the Wildlife Sanctuary, whose boundary may differ from the Ramsar site.",
+        "mapping": "manual_confirmed",
+        "mapping_status": "verified",
+        "mapping_evidence": "Archive name equals GEE asset 'Kolleru_Lake_Wildlife_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset names the Wildlife Sanctuary, whose boundary may differ from the Ramsar site. Confirmed as the correct polygon for this site by the project team (2026-10-14).",
         "crs": "EPSG:4326 (declared CRS84)",
         "version": "imported-f86ba15b877b",
         "geometry_sha256": "eb1bf818be942650cfbd6b44527dac7471763d80298a99ed697723ca90708657",
@@ -987,9 +987,9 @@
           "reason": "Official boundary status: missing_authoritative_boundary."
         },
         "water_quality": {
-          "source": null,
-          "status": "unavailable",
-          "reason": "provided: The provided ROI dataset has no polygon for this Ramsar site. imported: The imported ROI Kolleru_Lake_Wildlife_Sanctuary.zip exists but its mapping to Ramsar site 1209 is uncertain: Archive name equals GEE asset 'Kolleru_Lake_Wildlife_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset names the Wildlife Sanctuary, whose boundary may differ from the Ramsar site. gee: The polygon for GEE asset projects/ee-ramsarwetlands5/assets/Kolleru_Lake_Wildlife_Sanctuary has not been exported yet."
+          "source": "imported_roi",
+          "status": "available",
+          "reason": null
         }
       }
     },
@@ -1010,16 +1010,16 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1210.geojson",
         "source_archive": "Point_Calimere_Wildlife_Sanctuary.zip",
         "origin": "supplied_shapefile",
         "origin_evidence": "Attributes ['Name', 'serial_num'] only (no Ramsar or RSIS identifier). The archive is named after GEE asset projects/ee-ramsarwetlands5/assets/Point_Calimere_Wildlife_Sanctuary, but GEE origin of the geometry is not established.",
-        "mapping": "manual_uncertain",
-        "mapping_status": "uncertain",
-        "mapping_evidence": "Archive name equals GEE asset 'Point_Calimere_Wildlife_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset says 'Wildlife Sanctuary', the Ramsar site is the 'Wildlife and Bird Sanctuary'.",
+        "mapping": "manual_confirmed",
+        "mapping_status": "verified",
+        "mapping_evidence": "Archive name equals GEE asset 'Point_Calimere_Wildlife_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset says 'Wildlife Sanctuary', the Ramsar site is the 'Wildlife and Bird Sanctuary'. Confirmed as the correct polygon for this site by the project team (2026-10-14).",
         "crs": "EPSG:4326 (declared CRS84)",
         "version": "imported-f96665601963",
         "geometry_sha256": "47f97f3c37404c225f427bb6e870a475597856962cff88cd8b4e4d2ca83c472b",
@@ -1052,9 +1052,9 @@
           "reason": "Official boundary status: missing_authoritative_boundary."
         },
         "water_quality": {
-          "source": null,
-          "status": "unavailable",
-          "reason": "provided: The provided ROI dataset has no polygon for this Ramsar site. imported: The imported ROI Point_Calimere_Wildlife_Sanctuary.zip exists but its mapping to Ramsar site 1210 is uncertain: Archive name equals GEE asset 'Point_Calimere_Wildlife_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset says 'Wildlife Sanctuary', the Ramsar site is the 'Wildlife and Bird Sanctuary'. gee: The polygon for GEE asset projects/ee-ramsarwetlands5/assets/Point_Calimere_Wildlife_Sanctuary has not been exported yet."
+          "source": "imported_roi",
+          "status": "available",
+          "reason": null
         }
       }
     },
@@ -1075,7 +1075,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1211.geojson",
@@ -1140,7 +1140,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1212.geojson",
@@ -1205,7 +1205,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1213.geojson",
@@ -1270,9 +1270,21 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": null,
-        "status": "missing",
-        "reason": "No imported ROI for this site."
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
+        "status": "available",
+        "reason": null,
+        "file": "1214.geojson",
+        "source_archive": "Vembanad_Lake.geojson",
+        "origin": "supplied_geojson",
+        "origin_evidence": "Attributes ['Name', 'serial_num'] only (no Ramsar or RSIS identifier). The file is named after GEE asset projects/ee-ramsarwetlands5/assets/Vembanad_Lake, but GEE origin of the geometry is not established.",
+        "mapping": "manual_confirmed",
+        "mapping_status": "verified",
+        "mapping_evidence": "File name equals GEE asset 'Vembanad_Lake'; that asset's mapping: The GEE app's own description for 'Vembanad_Lake' cites Ramsar site no. 1214.",
+        "crs": "EPSG:4326 (declared CRS84)",
+        "version": "imported-caf3ab474fee",
+        "geometry_sha256": "5dcc12cadda3fee0fbe462d33328d6988d0148e0d6a0bbb7c258608c127bee63",
+        "area_ha": 58983.43,
+        "feature_count": 1
       },
       "gee_roi": {
         "source": "existing GEE application ROI (not an official Ramsar boundary)",
@@ -1300,9 +1312,9 @@
           "reason": "Official boundary status: missing_authoritative_boundary."
         },
         "water_quality": {
-          "source": null,
-          "status": "unavailable",
-          "reason": "provided: The provided ROI dataset has no polygon for this Ramsar site. imported: No imported ROI for this site. gee: The polygon for GEE asset projects/ee-ramsarwetlands5/assets/Vembanad_Lake has not been exported yet."
+          "source": "imported_roi",
+          "status": "available",
+          "reason": null
         }
       }
     },
@@ -1323,7 +1335,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1569.geojson",
@@ -1380,7 +1392,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1570.geojson",
@@ -1445,7 +1457,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1571.geojson",
@@ -1510,7 +1522,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1572.geojson",
@@ -1575,7 +1587,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1573.geojson",
@@ -1640,7 +1652,7 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "1574.geojson",
@@ -1705,16 +1717,16 @@
         "reason": "The provided ROI dataset has no polygon for this Ramsar site."
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "2078.geojson",
         "source_archive": "Nalsarovar_Wildlife_Sanctuary.zip",
         "origin": "supplied_shapefile",
         "origin_evidence": "Attributes ['Name', 'serial_num'] only (no Ramsar or RSIS identifier). The archive is named after GEE asset projects/ee-ramsarwetlands5/assets/Nalsarovar_Wildlife_Sanctuary, but GEE origin of the geometry is not established.",
-        "mapping": "manual_uncertain",
-        "mapping_status": "uncertain",
-        "mapping_evidence": "Archive name equals GEE asset 'Nalsarovar_Wildlife_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset names the Wildlife Sanctuary.",
+        "mapping": "manual_confirmed",
+        "mapping_status": "verified",
+        "mapping_evidence": "Archive name equals GEE asset 'Nalsarovar_Wildlife_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset names the Wildlife Sanctuary. Confirmed as the correct polygon for this site by the project team (2026-10-14).",
         "crs": "EPSG:4326 (declared CRS84)",
         "version": "imported-46c0b9cc875b",
         "geometry_sha256": "435ad7d6f43b3973c0f460c261e29f549b56f0071256cb013a1faa5718392ae2",
@@ -1747,9 +1759,9 @@
           "reason": "Official boundary status: missing_authoritative_boundary."
         },
         "water_quality": {
-          "source": null,
-          "status": "unavailable",
-          "reason": "provided: The provided ROI dataset has no polygon for this Ramsar site. imported: The imported ROI Nalsarovar_Wildlife_Sanctuary.zip exists but its mapping to Ramsar site 2078 is uncertain: Archive name equals GEE asset 'Nalsarovar_Wildlife_Sanctuary'; that asset's mapping: No site number or area in the GEE description; asset names the Wildlife Sanctuary. gee: The polygon for GEE asset projects/ee-ramsarwetlands5/assets/Nalsarovar_Wildlife_Sanctuary has not been exported yet."
+          "source": "imported_roi",
+          "status": "available",
+          "reason": null
         }
       }
     },
@@ -2158,7 +2170,7 @@
         }
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "2408.geojson",
@@ -2892,7 +2904,7 @@
         }
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "2413.geojson",
@@ -4910,7 +4922,7 @@
         }
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
         "status": "available",
         "reason": null,
         "file": "2464.geojson",
@@ -10050,20 +10062,20 @@
         }
       },
       "imported_roi": {
-        "source": "imported ROI (team-supplied shapefile; not a GEE ROI)",
-        "status": "invalid",
-        "reason": "Invalid geometry: feature 0: Self-intersection[79.9082929976065 12.1697459186164]",
+        "source": "imported ROI (team-supplied shapefile or GeoJSON; not a GEE ROI)",
+        "status": "available",
+        "reason": null,
         "file": "2548.geojson",
         "source_archive": "Kazhuveli_Bird_Sanctuary.zip",
-        "origin": "rsis_feature",
+        "origin": "rsis_feature_repaired_here",
         "origin_evidence": "Layer carries RSIS v_idris [41452335]; geometry compared with the published RSIS feature in vs_rsis.",
         "mapping": "exact",
         "mapping_status": "verified",
         "mapping_evidence": "RSIS identifier on the supplied features.",
         "crs": "EPSG:4326 (declared CRS84)",
-        "version": "imported-286120fe8f67",
-        "geometry_sha256": "9019ff704a9175314c7f806c76d095cc10a71c4aa94775bfe924b850bd026114",
-        "area_ha": null,
+        "version": "imported-95bd5669c513",
+        "geometry_sha256": "9e7cccf3e5afe69487efc34e6fecdd38fe171bc8c76a4b8b91c7a86d5dee113c",
+        "area_ha": 5172.42,
         "feature_count": 1
       },
       "gee_roi": {
@@ -10084,9 +10096,9 @@
           "reason": "Official boundary status: invalid."
         },
         "water_quality": {
-          "source": null,
-          "status": "unavailable",
-          "reason": "provided: Invalid geometry: feature 0: Self-intersection[79.9082930171664 12.1697459264281] imported: Invalid geometry: feature 0: Self-intersection[79.9082929976065 12.1697459186164] gee: The GEE application has no ROI for this site."
+          "source": "imported_roi",
+          "status": "available",
+          "reason": null
         }
       }
     },

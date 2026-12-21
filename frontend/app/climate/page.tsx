@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
-import { BASELINE, getClimateStatus } from "@/lib/data/climate";
+import { getClimateStatus } from "@/lib/data/climate";
 import { getRamsarSummary } from "@/lib/data/ramsar";
 
 export const metadata: Metadata = { title: "Climate Monitoring" };
@@ -24,8 +24,9 @@ export default async function ClimatePage() {
           <p>
             Monitoring of climate extremes at India&apos;s {siteCount} Ramsar Sites across four
             themes. Each theme provides a dot-density map of site locations coloured by the
-            indicator, with graphical analysis of national, state and site-level patterns. All
-            indicators are percentile-based, relative to each site&apos;s own {BASELINE} climate.
+            indicator, with graphical analysis of national, state and site-level patterns.
+            Thresholds are relative to each site&apos;s own climate; each theme page gives its
+            definition and reference period.
           </p>
         }
       />

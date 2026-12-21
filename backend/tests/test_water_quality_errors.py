@@ -19,7 +19,7 @@ ONE_SCENE = {
         {
             "id": "S2A_MSIL2A_20240310T044701_N0510_R076_T45QTE_20240310T082513.SAFE",
             "geometry": FOOTPRINT,
-            "properties": {"datetime": "2024-03-10T04:55:21Z", "eo:cloud_cover": 1.0},
+            "properties": {"datetime": "2025-08-15T04:55:21Z", "eo:cloud_cover": 1.0},
         }
     ],
     "context": {},
@@ -151,7 +151,10 @@ def test_empty_statistical_response(api, roi_file):
     response = api.get("/api/v1/water-quality/229/NDMI/timeseries?start=2024-01-01&end=2024-02-01")
     assert response.status_code == 200
     body = response.json()
-    assert body["points"] == []
+    # Every window is reported, but none has a value from any gap-filling step.
+    assert len(body["points"]) == 7
+    assert all(p["value"] is None and p["source"] is None for p in body["points"])
+    assert body["summary"] is None and body["status"] is None
     assert any("no valid observations" in w for w in body["traceability"]["warnings"])
 
 

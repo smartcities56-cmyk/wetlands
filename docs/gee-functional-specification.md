@@ -1,4 +1,4 @@
-# GEE Water-Quality App — Functional Specification and Sentinel Hub Migration Analysis
+# GEE Water-Quality App: Functional Specification and Sentinel Hub Migration Analysis
 
 **Status:** Draft for review. Nothing in this document has been implemented yet.
 **Source analysed:** `Wetland App GEE Code (1).txt` (the Earth Engine script for "Indian Ramsar Wetlands Water Quality Monitoring", HYDRO-CARES Lab, IIT Indore), read in full. The file is not yet in the repository.
@@ -39,11 +39,11 @@ How to read this document:
 23. [Recommended backend architecture](#23-recommended-backend-architecture)
 24. [Recommended frontend workflow](#24-recommended-frontend-workflow)
 25. [Items to verify before implementation](#25-items-to-verify-before-implementation)
-26. [Implementation status — backend phase 1](#26-implementation-status--backend-phase-1-2026-09-24)
+26. [Implementation status: backend phase 1](#26-implementation-status-backend-phase-1-2026-09-24)
 27. [Phase J validation status](#27-phase-j-validation-status-2026-09-24)
-- [Appendix A — GEE asset → Ramsar site mapping](#appendix-a--gee-asset--ramsar-site-mapping-proposed)
-- [Appendix B — Ramsar sites with no GEE ROI](#appendix-b--ramsar-sites-with-no-gee-roi)
-- [Appendix C — Existing vs new portal functionality](#appendix-c--existing-gee-functionality-vs-new-portal-functionality)
+- [Appendix A: GEE asset → Ramsar site mapping](#appendix-a-gee-asset--ramsar-site-mapping-proposed)
+- [Appendix B: Ramsar sites with no GEE ROI](#appendix-b-ramsar-sites-with-no-gee-roi)
+- [Appendix C: Existing vs new portal functionality](#appendix-c-existing-gee-functionality-vs-new-portal-functionality)
 
 ---
 
@@ -220,7 +220,7 @@ Sentinel Hub L2A auxiliary bands that exist and may serve as substitutes (from C
 
 GEE's `normalizedDifference([a, b])` computes `(a − b) / (a + b)`.
 
-### 4.1 NDCI — Normalized Difference Chlorophyll Index
+### 4.1 NDCI: Normalized Difference Chlorophyll Index
 
 | Field | Value |
 |---|---|
@@ -237,7 +237,7 @@ GEE's `normalizedDifference([a, b])` computes `(a − b) / (a + b)`.
 | Map usage | `makemapNDCI` |
 | Time-series usage | `generateChartForROINDCI` |
 
-### 4.2 NDTI — Normalized Difference Turbidity Index
+### 4.2 NDTI: Normalized Difference Turbidity Index
 
 | Field | Value |
 |---|---|
@@ -253,7 +253,7 @@ GEE's `normalizedDifference([a, b])` computes `(a − b) / (a + b)`.
 | Map usage | `makemapNDTI` |
 | Time-series usage | `generateChartForROINDTI` |
 
-### 4.3 NDWI — Normalized Difference Water Index (McFeeters form: Green/NIR)
+### 4.3 NDWI: Normalized Difference Water Index (McFeeters form: Green/NIR)
 
 | Field | Value |
 |---|---|
@@ -270,7 +270,7 @@ GEE's `normalizedDifference([a, b])` computes `(a − b) / (a + b)`.
 | Map usage | `makemapNDWI` |
 | Time-series usage | `generateChartForROINDWI` |
 
-### 4.4 NDMI — Normalized Difference Moisture Index
+### 4.4 NDMI: Normalized Difference Moisture Index
 
 | Field | Value |
 |---|---|
@@ -494,8 +494,8 @@ No other reducers (median, percentile, count, min/max, temporal composites) are 
 ```javascript
 function maskS2clouds(image) {
   var qa = image.select('QA60');
-  var cloudBitMask = 1 << 10;   // 1024 — opaque clouds
-  var cirrusBitMask = 1 << 11;  // 2048 — cirrus
+  var cloudBitMask = 1 << 10;   // 1024: opaque clouds
+  var cirrusBitMask = 1 << 11;  // 2048: cirrus
   var mask = qa.bitwiseAnd(cloudBitMask).eq(0)
     .and(qa.bitwiseAnd(cirrusBitMask).eq(0));
   return image.updateMask(mask).divide(10000);
@@ -559,9 +559,9 @@ The chart path uses no cloud mask in GEE, so the default time series should also
 | Control | Type | Options | Behaviour |
 |---|---|---|---|
 | Wetland dropdown | `ui.Select` | 74 asset names (raw strings with underscores), placeholder "Select dataset" | No action on change |
-| NDCI / NDTI / NDWI / NDMI | 4 × `ui.Button` | — | Each **submits** with the chosen index using the current dropdown value. There is no separate submit button |
-| Map | `ui.Map` | Standard GEE pan/zoom, layer list with 'Wetland Site' and index layer toggles | — |
-| Chart | `ui.Chart` | Hover tooltip, GEE pop-out (CSV/SVG/PNG export) | — |
+| NDCI / NDTI / NDWI / NDMI | 4 × `ui.Button` | | Each **submits** with the chosen index using the current dropdown value. There is no separate submit button |
+| Map | `ui.Map` | Standard GEE pan/zoom, layer list with 'Wetland Site' and index layer toggles | |
+| Chart | `ui.Chart` | Hover tooltip, GEE pop-out (CSV/SVG/PNG export) | |
 
 There are no date, cloud-threshold, scale, statistic or comparison controls. If a button is clicked with no wetland selected, `printinfo(null)` throws and nothing happens [INFERRED].
 
@@ -641,7 +641,7 @@ get_index_evalscript(index, purpose="raster"|"statistics", cloud_mask=None|"scl"
 | Index map (single-image raster clipped to ROI) | **Process API** + index evalscript | Needs a raster |
 | Choosing the "least cloudy" scene for the map | **Catalog API** (STAC search, `sentinel-2-l2a`, ROI intersects, date range, sort/filter by `eo:cloud_cover`) | Needs scene metadata before requesting pixels; also gives the acquisition date to show users |
 | ROI-mean time series (charts) | **Statistical API** (`aggregationInterval: P1D`, `mean` plus `sampleCount`/`noDataCount`) | Returns only the statistics, with no image downloads. This is what the API is designed for |
-| Wetland boundary display | None: served from our DB as GeoJSON | — |
+| Wetland boundary display | None: served from our DB as GeoJSON | |
 | Large historical / multi-site bulk runs | **Batch (Statistical) API: not needed now** | The GEE app works one wetland at a time. Revisit only if we precompute all 74 sites × 4 indices |
 
 Endpoints (CDSE):
@@ -740,7 +740,7 @@ backend/app/
     catalog.py                        → Catalog (STAC) search for scene selection
     evalscripts.py                    → get_index_evalscript(index, purpose, cloud_mask)
   processing/water_quality/
-    indices.py                        → INDEX_DEFINITIONS (bands, formula, vis range, palette, legend) — single source of truth
+    indices.py                        → INDEX_DEFINITIONS (bands, formula, vis range, palette, legend), the single source of truth
     colorize.py                       → FLOAT32 → RGBA PNG using the palette (matches GEE interpolation)
   services/wetlands/                  → wetland lookup + boundary GeoJSON (ramsar-sites.json + PostGIS boundary)
   services/water_quality/             → orchestration: wetland → geometry → catalog → process/statistics → response + metadata
@@ -834,7 +834,7 @@ The existing `/water-quality` page is a placeholder. It won't be changed until t
 
 ---
 
-## 26. Implementation status — backend phase 1 (2026-09-24)
+## 26. Implementation status: backend phase 1 (2026-09-24)
 
 Implemented according to the approved decisions. **Not yet run against live Copernicus Data Space** (no credentials) **and not yet validated against GEE** (no ROI polygons, no reference exports). All tests use HTTP-level mocks.
 
@@ -850,7 +850,7 @@ Implemented according to the approved decisions. **Not yet run against live Cope
 | X4 / X5 | No corrections. `harmonizeValues: true` (platform clamp of negatives to 0) documented as X5; no further clamping |
 | Traceability | Every map and time series returns a `traceability` block (§23.1 fields plus `processing_differences` X1–X6 and `warnings`) |
 
-Implementation difference added during this phase: **X6** — the Statistical API cloud filter `maxCloudCoverage` is inclusive (≤), while GEE's is strict (<). The map path keeps the strict rule because selection happens client-side on Catalog metadata.
+Implementation difference added during this phase: **X6**. The Statistical API cloud filter `maxCloudCoverage` is inclusive (≤), while GEE's is strict (<). The map path keeps the strict rule because selection happens client-side on Catalog metadata.
 
 ---
 
@@ -860,20 +860,20 @@ Full report: [phase-j-validation-report.md](phase-j-validation-report.md). **Liv
 
 | Item | GEE reference behaviour | Sentinel Hub implementation | Known unavoidable difference | Validated difference | Unresolved |
 |---|---|---|---|---|---|
-| Formulas (4 indices) | `normalizedDifference` | Same ratio in evalscripts | — | Offline: evalscripts executed on sample pixels | — |
-| Cloud mask (maps) | QA60 bits 10/11 | SCL 8/9/10 substitute | X1 (QA60 not offered) | — | Live effect; QA60 2022-01-25 → 2024-02-28 blank-map inference (§14.2) |
-| Scene selection | `.sort(CLOUDY_PIXEL_PERCENTAGE).first()`, arbitrary ties | Catalog, strict `<`, earliest-first ties | Tie-break rule; tile stitching X2 | — | `eo:cloud_cover` vs `CLOUDY_PIXEL_PERCENTAGE` (unknown) |
-| Charts | Per-granule `reduceRegion(mean, 1000 m)`, unmasked | Statistical API P1D, 1000 m UTM, BILINEAR, unmasked | X2 (per day), X3 (resampling), X6 (≤ vs <) | — | Magnitude of X3; partial-pixel rule (UNRESOLVED) |
-| Values | S2_SR_HARMONIZED | `sentinel-2-l2a`, `harmonizeValues` | — | — | X4, X5 |
-| CRS / axis order | FeatureCollection geometry | CRS84 bbox, UTM statistics, EPSG:3857 maps | — | Offline: request geometry and return transforms | Live axis probe |
-| ROI mapping (21 manual) | Asset names | Manifest | — | 15 identities confirmed from the GEE app's own descriptions (site no. or area) | 6 uncertain pending polygons |
-| Error handling | — | Structured errors | — | Validated with mocked HTTP (3 defects fixed) | — |
+| Formulas (4 indices) | `normalizedDifference` | Same ratio in evalscripts | | Offline: evalscripts executed on sample pixels | |
+| Cloud mask (maps) | QA60 bits 10/11 | SCL 8/9/10 substitute | X1 (QA60 not offered) | | Live effect; QA60 2022-01-25 → 2024-02-28 blank-map inference (§14.2) |
+| Scene selection | `.sort(CLOUDY_PIXEL_PERCENTAGE).first()`, arbitrary ties | Catalog, strict `<`, earliest-first ties | Tie-break rule; tile stitching X2 | | `eo:cloud_cover` vs `CLOUDY_PIXEL_PERCENTAGE` (unknown) |
+| Charts | Per-granule `reduceRegion(mean, 1000 m)`, unmasked | Statistical API P1D, 1000 m UTM, BILINEAR, unmasked | X2 (per day), X3 (resampling), X6 (≤ vs <) | | Magnitude of X3; partial-pixel rule (UNRESOLVED) |
+| Values | S2_SR_HARMONIZED | `sentinel-2-l2a`, `harmonizeValues` | | | X4, X5 |
+| CRS / axis order | FeatureCollection geometry | CRS84 bbox, UTM statistics, EPSG:3857 maps | | Offline: request geometry and return transforms | Live axis probe |
+| ROI mapping (21 manual) | Asset names | Manifest | | 15 identities confirmed from the GEE app's own descriptions (site no. or area) | 6 uncertain pending polygons |
+| Error handling | | Structured errors | | Validated with mocked HTTP (3 defects fixed) | |
 
 Tooling to complete the validation: `python -m app.tools.validate_rois`, `python -m app.tools.live_validation --gee-dir …`, and `docs/validation/gee/phase-j-reference-export.js`.
 
 ---
 
-## Appendix A — GEE asset → Ramsar site mapping (proposed)
+## Appendix A: GEE asset → Ramsar site mapping (proposed)
 
 `N` is the GEE `tableN` / `userId` (shown in GEE charts as "Ramsar ID"). "Ramsar #" is the real site number from `ramsar-sites.json`. **Manual** rows were matched by name and state knowledge and need confirmation.
 
@@ -954,7 +954,7 @@ Tooling to complete the validation: `python -m app.tools.validate_rois`, `python
 | 73 | Wular_Lake_and_associated_marshes | 461 | Wular Lake | Jammu and Kashmir | manual |
 | 74 | Yashwant_Sagar | 2495 | Yashwant Sagar | Madhya Pradesh | exact |
 
-## Appendix B — Ramsar sites with no GEE ROI
+## Appendix B: Ramsar sites with no GEE ROI
 
 27 sites. The GEE app can't analyse these, and polygons would be needed to extend coverage (D3).
 
@@ -988,7 +988,7 @@ Tooling to complete the validation: `python -m app.tools.validate_rois`, `python
 | 2577 | Udaipur Jheel | Bihar | 2025 |
 | 2559 | Udhwa Lake Bird Sanctuary | Jharkhand | 2024 |
 
-## Appendix C — Existing GEE functionality vs new portal functionality
+## Appendix C: Existing GEE functionality vs new portal functionality
 
 | Capability | In GEE code? | Portal requirement |
 |---|---|---|
@@ -1006,7 +1006,7 @@ Tooling to complete the validation: `python -m app.tools.validate_rois`, `python
 
 ---
 
-## 28. Analysis ROI source — provided dataset (2026-09-25)
+## 28. Analysis ROI source: provided dataset (2026-09-25)
 
 **Decision (approved 2026-09-25):** water-quality analysis uses the **provided ROI dataset**, `backend/data/India Ramsar Sites September 2026.geojson`, wherever it has a valid polygon.
 
@@ -1034,3 +1034,43 @@ Tooling to complete the validation: `python -m app.tools.validate_rois`, `python
 - Six 1 km pixels over a 428 ha polygon suggests that partly covered pixels are included. This is not yet conclusive for §22.5 / E.2.
 
 **Fix found live.** The CDSE Catalog returns HTTP 406 for `Accept: application/json`. Catalog requests now send `Accept: application/geo+json`.
+
+---
+
+## 29. Updated GEE application: Multi-Index Monitoring App (2026-10-30)
+
+The GEE script was replaced by "Indian Ramsar Wetlands: Multi-Index Monitoring App". It uses the same 74 ROI assets in `projects/ee-ramsarwetlands5/assets/`, in the same order, so `gee-roi-manifest.json` is unchanged. The portal now reproduces the new script. Sections 4 and 6–15 describe the earlier script and are superseded where they conflict with this section.
+
+**Indices** (`backend/app/processing/water_quality/indices.py`; order NDCI, NDTI, NDMI, NDWI):
+
+| Index | Bands (GEE → Sentinel Hub) | Palette (−1 → +1) | Status classes (period mean) |
+|---|---|---|---|
+| NDCI | B5, B4 → B05, B04 | lightblue, 7CFC00, 808000, 006400 | ≤ 0 minimal · 0–0.25 low · 0.25–0.5 moderate · > 0.5 high |
+| NDTI | **B4, B3** → B04, B03 (sign flipped vs. the old script) | **#00008B, #A6CAE0, red** | ≤ 0 low · 0–0.25 moderate · > 0.25 high |
+| NDMI | B8, B11 → B08, B11 | #00008B, #800080, lightgreen, darkgreen | ≤ −0.5 clear water · −0.5–0 low · 0–0.5 moderate · > 0.5 high |
+| NDWI | B3, B8 → B03, B08 | **green, yellow, blue** | ≤ 0 low · 0–0.5 moderate · > 0.5 high |
+
+Each index also carries the GEE `menu`, `purpose`, `bandNote`, `reference`, `chartColor`, `statusTitle`, class texts and `limits`. The map legend lists the classes highest first, with class *i* in palette colour *i* (GEE `updateLegend`).
+
+**Map composite** (`process.py`, `map_evalscript`):
+- Period: `INITIAL_DATE` (2025-06-01) to today if today is in `COMPOSITE_YEAR` (2026), else to 31 Dec 2026. The end date is included; "today" is the IST date.
+- Tiles: `CLOUDY_PIXEL_PERCENTAGE < 100`.
+- Per-pixel mask: keep `MSK_CLDPRB < 100` and `MSK_SNWPRB < 5`; drop SCL 3 and 10. Sentinel Hub uses the same Sen2Cor layers as `CLD`, `SNW` and `SCL`.
+- Selection: each pixel shows its most recent valid observation (ORBIT mosaicking, newest first, first valid sample wins).
+- This replaces the least-cloudy single scene. The API reports the composite's scenes in `composite`, and `selected_scene` is always null.
+
+**Time series** (`statistics.py`, `statistics_evalscript`, `gap_filling.py`):
+- Windows: 5-day windows (10-day and monthly are available through `?window=`) starting from `CHART_START` (2023-11-01) while the start is before `SERIES_END = min(today, 2026-12-30)`. A further 90 days of lookback windows act as interpolation anchors.
+- Per-pixel mask: SCL 0, 1, 3, 8, 9, 10 and 11 are removed. There is no tile-level cloud filter.
+- Value per window: the median of the valid pixels in the window, then the ROI mean at scale `max(20, round(√(area / 20000)))` m. This is one Statistical API interval per window.
+- Gap filling, in the fixed GEE order: wider search ±10 days → linear interpolation (anchors ≤ 30 days apart) → seasonal fill (median of the same window 1–3 years earlier, offset to the nearest real values, clamped to [−1, 1]) → nearest copy. Every point states its `source`.
+- Statistics over all windows of the period: mean, median, population standard deviation, min, max, total and per-source counts, plus the status class of the mean. If the seasonal requests fail, nearest values are copied, a `note` is returned and the result is not cached.
+- The chart draws one line, a dashed period mean and a linear trend. The CSV has the GEE columns plus `Source`.
+
+**Processing differences** (returned with every result): X1 cloud-mask layers (equivalent, under validation), X2 per-granule vs. per-orbit samples, X3 NEAREST resampling to the series scale vs. GEE pyramids, X4 processing baseline, X5 negative reflectance, X6 inclusive `maxCloudCoverage` on the map.
+
+**API changes.** Map endpoints: `start`, `end` and `max_cloud` default to the GEE composite. Series endpoint: `start`/`end` default to the GEE series period, `window` is new, and `max_cloud` no longer applies. Series points are windows: `window_start`, `window_end`, `mid`, `value`, `source`, `scene_count`. The response adds `window`, `summary`, `status` and `note`. The portal UI no longer offers date or cloud inputs, as in GEE.
+
+**First live run (Lonar Lake, 2441, NDCI, 2026-10-30).**
+- Map: a composite of 115 tiles with 43,827 valid pixels, in 28 s.
+- Series: 219 windows at 20 m, of which 165 observed, 48 wide and 6 interpolated, in 123 s (uncached). Mean 0.211, class LOW.

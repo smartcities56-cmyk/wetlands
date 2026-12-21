@@ -56,7 +56,7 @@ export function BarChart({
         trigger: "axis",
         axisPointer: { type: "shadow", shadowStyle: { color: "rgba(36,59,108,0.06)" } },
         valueFormatter: (v) =>
-          typeof v === "number" ? `${formatValue(v)}${unit ? ` ${unit}` : ""}` : "—",
+          typeof v === "number" ? `${formatValue(v)}${unit ? ` ${unit}` : ""}` : "n/a",
       },
       xAxis: horizontal ? valueAxis : categoryAxis,
       yAxis: horizontal ? categoryAxis : valueAxis,

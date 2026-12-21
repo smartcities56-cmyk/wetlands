@@ -6,9 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { WaterQualitySite } from "@/types/water-quality";
 
-type Filter = "all" | "available" | "unavailable";
-
-/** All 101 Ramsar Sites, searchable, with water-quality availability for each. */
+/** All 101 Ramsar Sites, searchable by name, state or Ramsar ID. */
 export function SiteSelector({
   sites,
   selectedId,
@@ -32,22 +30,10 @@ export function SiteSelector({
       list.scrollTop = Math.max(0, top - list.clientHeight / 2 + item.offsetHeight / 2);
     }
   }, [selectedId]);
-  const [filter, setFilter] = useState<Filter>("all");
-
-  const counts = useMemo(
-    () => ({
-      all: sites.length,
-      available: sites.filter((s) => s.availability === "available").length,
-      unavailable: sites.filter((s) => s.availability !== "available").length,
-    }),
-    [sites],
-  );
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return sites.filter((s) => {
-      if (filter === "available" && s.availability !== "available") return false;
-      if (filter === "unavailable" && s.availability === "available") return false;
       if (!q) return true;
       return (
         s.name.toLowerCase().includes(q) ||
@@ -55,7 +41,7 @@ export function SiteSelector({
         String(s.id).includes(q)
       );
     });
-  }, [sites, query, filter]);
+  }, [sites, query]);
 
   return (
     <div className="flex flex-col self-start rounded-sm border border-border bg-card">
@@ -77,25 +63,6 @@ export function SiteSelector({
             className="h-9 w-full rounded-sm border border-input bg-card pr-3 pl-8 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
           />
         </label>
-        <div role="radiogroup" aria-label="Filter by analysis availability" className="flex gap-1">
-          {(["all", "available", "unavailable"] as Filter[]).map((f) => (
-            <button
-              key={f}
-              type="button"
-              role="radio"
-              aria-checked={filter === f}
-              onClick={() => setFilter(f)}
-              className={cn(
-                "flex-1 rounded-sm border px-2 py-1 text-xs font-medium capitalize transition-colors",
-                filter === f
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border text-foreground hover:border-primary hover:text-primary",
-              )}
-            >
-              {f} ({counts[f]})
-            </button>
-          ))}
-        </div>
       </div>
       <ul
         ref={listRef}

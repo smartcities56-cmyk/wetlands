@@ -58,5 +58,12 @@ def _to_site(raw: dict[str, Any]) -> RamsarSite | None:
         longitude=raw.get("longitude"),
         designation_year=raw.get("designationYear"),
         area_ha=raw.get("areaHa"),
-        summary=raw.get("summary"),
+        summary=_summary(raw.get("summary")),
     )
+
+
+def _summary(value: Any) -> str | None:
+    # ramsar-sites.json stores the RSIS summary as a list of paragraphs.
+    if isinstance(value, list):
+        return "\n\n".join(str(p) for p in value) or None
+    return value

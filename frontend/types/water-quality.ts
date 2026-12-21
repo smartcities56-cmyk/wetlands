@@ -4,25 +4,45 @@
  * The backend is the source of truth for formulas, palettes and legends.
  */
 
-export type IndexKey = "NDCI" | "NDTI" | "NDWI" | "NDMI";
+export type IndexKey = "NDCI" | "NDTI" | "NDMI" | "NDWI";
 
 export interface LegendEntry {
   label: string;
   color: string;
 }
 
+/** Indicative status class; the first class whose max >= the mean applies. */
+export interface IndexClass {
+  name: string;
+  /** Upper bound (mean <= max); null for the open upper class. */
+  max: number | null;
+  /** Interval text, e.g. "≤ 0", "0 – 0.25", "> 0.5". */
+  range: string;
+  color: string;
+  text: string;
+}
+
 export interface IndexDefinition {
   key: IndexKey;
   name: string;
+  menu: string;
+  purpose: string;
   formula: string;
   band_a: string;
   band_b: string;
+  band_note: string;
+  reference: string;
   gee_expression: string;
   vis_min: number;
   vis_max: number;
   palette: string[];
   gee_palette: string[];
+  /** Highest class first, as the map legend shows it. */
   legend: LegendEntry[];
+  chart_color: string;
+  status_title: string;
+  classes: IndexClass[];
+  limits: string;
 }
 
 export interface SceneInfo {
@@ -69,6 +89,15 @@ export interface Traceability {
 export interface MapResponse {
   wetland: { ramsar_site_id: number; name: string };
   index: IndexDefinition;
+  /** Most-recent-valid-pixel composite over the period. */
+  composite: {
+    start: string;
+    end_exclusive: string;
+    scene_count: number;
+    first_acquired_at: string | null;
+    last_acquired_at: string | null;
+    rule: string;
+  };
   image: {
     media_type: string;
     data_uri: string;
@@ -89,23 +118,41 @@ export interface MapResponse {
   traceability: Traceability;
 }
 
+export type SeriesSource = "observed" | "wide" | "interpolated" | "seasonal" | "copied";
+
+/** One fixed window (5-day by default) of the series. */
 export interface TimeSeriesPoint {
-  date: string;
+  window_start: string;
+  /** Last day included in the window. */
+  window_end: string;
+  /** Middle of the window (ISO date-time): the chart's x position. */
+  mid: string;
+  value: number | null;
+  /** Gap-filling step that gave the value. */
+  source: SeriesSource | null;
+  /** Sentinel-2 tiles over the wetland acquired in the window (any cloud cover). */
+  scene_count: number | null;
+}
+
+export interface SeriesSummary {
   mean: number;
-  min: number | null;
-  max: number | null;
-  st_dev: number | null;
-  valid_pixels: number;
-  sample_count: number;
-  /** Catalog records of the Sentinel-2 tiles acquired that UTC day. */
-  scenes: SceneInfo[];
+  median: number;
+  st_dev: number;
+  min: number;
+  max: number;
+  total: number;
+  counts: Record<SeriesSource, number>;
 }
 
 export interface TimeSeriesResponse {
   wetland: { ramsar_site_id: number; name: string };
   index: IndexDefinition;
+  window: { key: string; label: string; step: number; unit: string };
   points: TimeSeriesPoint[];
-  days_without_valid_pixels: number;
+  /** null when no window of the period has a value. */
+  summary: SeriesSummary | null;
+  status: { title: string; name: string; color: string; text: string } | null;
+  note: string | null;
   traceability: Traceability;
 }
 

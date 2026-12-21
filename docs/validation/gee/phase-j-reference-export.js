@@ -1,4 +1,4 @@
-// Phase J — GEE reference exports for the Sentinel Hub migration.
+// Phase J: GEE reference exports for the Sentinel Hub migration.
 //
 // Run in the Earth Engine Code Editor with an account that can read
 // projects/ee-ramsarwetlands5/assets/*. Every Export.* call appears in the
@@ -13,10 +13,10 @@
 //                per image (what ui.Chart.image.series computes), no cloud mask
 //
 // Outputs (Google Drive, folder "phase-j"):
-//   roi_<asset>.geojson          — ROI polygons for ALL 74 assets (unsimplified)
-//   scenes_<asset>.csv           — every candidate image with cloud/baseline metadata
-//   map_selection_<asset>.csv    — the image .first() selects + QA60 availability
-//   series_<asset>_<INDEX>.csv   — per-image ROI mean, as plotted by the GEE chart
+//   roi_<asset>.geojson          ROI polygons for ALL 74 assets (unsimplified)
+//   scenes_<asset>.csv           every candidate image with cloud/baseline metadata
+//   map_selection_<asset>.csv    the image .first() selects + QA60 availability
+//   series_<asset>_<INDEX>.csv   per-image ROI mean, as plotted by the GEE chart
 
 var START = '2022-11-01';
 var END = '2026-05-30';  // exclusive, as in the GEE app

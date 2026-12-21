@@ -33,7 +33,7 @@ SRC = ROOT / "data" / "source"
 OUT_DATA = ROOT / "data"
 OUT_PUBLIC = ROOT / "public" / "data"
 
-STATE_TOLERANCE = 0.005  # degrees (~500 m) — national/state zoom
+STATE_TOLERANCE = 0.005  # degrees (~500 m), national/state zoom
 DISTRICT_TOLERANCE = 0.01
 COORD_PRECISION = 4
 
@@ -216,7 +216,7 @@ def main() -> None:
     out.write_text(
         json.dumps(
             {
-                "source": "Ramsar Sites Information Service — India (project-supplied export)",
+                "source": "Ramsar Sites Information Service, India (project-supplied export)",
                 "siteCount": len(sites),
                 "sites": sites,
             },

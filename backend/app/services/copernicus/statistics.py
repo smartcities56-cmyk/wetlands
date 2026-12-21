@@ -1,15 +1,20 @@
-"""Statistical API: ROI-mean index time series, reproducing the GEE charts.
+"""Statistical API: ROI-mean index per fixed time window, reproducing the GEE series.
 
-GEE: ui.Chart.image.series(collection.select(INDEX), roi.geometry(),
-     ee.Reducer.mean(), scale=1000), no cloud mask, CLOUDY_PIXEL_PERCENTAGE < 100.
+GEE windowMean(a, b): every image in [a, b) is SCL-masked per pixel, the index
+median of the valid pixels is taken per pixel, then reduceRegion(mean) over the
+ROI at the series scale (bestEffort). Windows are start + i * step (days or
+months), including LOOKBACK_DAYS of windows before the series start.
 
-Here: ROI polygon in its UTM zone, resx = resy = 1000 m, daily intervals, the
-unmasked index evalscript, and the mean of valid pixels. No images are
-downloaded. The request is split into calendar years to keep each call small.
+Here: the ROI polygon in its UTM zone, resx = resy = the GEE series scale, the
+median evalscript with ORBIT mosaicking, and one aggregation interval per
+window, so the Statistical API returns the ROI mean of each window's median
+composite. No images are downloaded.
 """
 
+import calendar
+import math
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from shapely import Geometry
@@ -17,11 +22,14 @@ from shapely.geometry import mapping
 
 from app.processing.water_quality.indices import IndexDefinition
 from app.processing.water_quality.methodology import (
-    CHART_AGGREGATION_INTERVAL,
-    CHART_DOWNSAMPLING,
-    CHART_SCALE_M,
     HARMONIZE_VALUES,
+    LOOKBACK_DAYS,
     SENTINEL_HUB_DATA_TYPE,
+    SERIES_DOWNSAMPLING,
+    SERIES_MIN_SCALE_M,
+    SERIES_TARGET_PIXELS,
+    SERIES_WINDOWS_PER_REQUEST_DAYS,
+    WindowDefinition,
 )
 from app.services.copernicus.catalog import day_start, iso_z
 from app.services.copernicus.client import CopernicusClient
@@ -30,34 +38,63 @@ from app.services.copernicus.geometry import epsg_uri, reproject, utm_epsg_for
 
 
 @dataclass(frozen=True)
-class Observation:
-    date: date
-    mean: float
-    min: float | None
-    max: float | None
-    st_dev: float | None
-    valid_pixels: int
-    sample_count: int
+class Window:
+    start: date
+    end: date  # exclusive
 
 
 @dataclass(frozen=True)
-class TimeSeries:
-    observations: list[Observation]
-    # Days returned by Sentinel Hub with no valid pixel in the ROI.
-    days_without_valid_pixels: int
+class WindowMeans:
+    # Window start -> ROI mean of the median composite (None: no valid pixel).
+    means: dict[date, float | None]
     interval_errors: list[str]
-    crs_epsg: int
 
 
-def year_chunks(start: date, end_exclusive: date) -> list[tuple[date, date]]:
-    chunks: list[tuple[date, date]] = []
-    current = start
-    while current < end_exclusive:
-        next_year = date(current.year + 1, 1, 1)
-        chunk_end = min(next_year, end_exclusive)
-        chunks.append((current, chunk_end))
-        current = chunk_end
-    return chunks
+def add_months(day: date, months: int) -> date:
+    """ee.Date.advance(n, 'month'): the day of month is clamped to the month's length."""
+    total = day.year * 12 + (day.month - 1) + months
+    year, month = divmod(total, 12)
+    month += 1
+    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
+def advance(day: date, amount: int, unit: str) -> date:
+    return day + timedelta(days=amount) if unit == "day" else add_months(day, amount)
+
+
+def lookback_steps(window: WindowDefinition) -> int:
+    """GEE lookbackSteps: windows that cover LOOKBACK_DAYS before the series start."""
+    per_window = 30 if window.unit == "month" else window.step
+    return math.ceil(LOOKBACK_DAYS / per_window)
+
+
+def window_count(start: date, end: date, window: WindowDefinition) -> int:
+    """GEE ceil(end.difference(start, unit) / step): windows starting before `end`."""
+    if end <= start:
+        return 0
+    if window.unit == "day":
+        return math.ceil((end - start).days / window.step)
+    months = (end.year - start.year) * 12 + (end.month - start.month)
+    if add_months(start, months) > end:
+        months -= 1
+    if add_months(start, months) < end:
+        months += 1  # a part month counts (ceil of the fractional difference)
+    return math.ceil(months / window.step)
+
+
+def build_windows(start: date, end: date, window: WindowDefinition) -> list[Window]:
+    """GEE buildWindowStarts: lookback windows, then start .. end (last one may pass end)."""
+    windows = []
+    for i in range(-lookback_steps(window), window_count(start, end, window)):
+        a = advance(start, i * window.step, window.unit)
+        windows.append(Window(a, advance(a, window.step, window.unit)))
+    return windows
+
+
+def series_scale_m(area_ha: float) -> int:
+    """GEE seriesScale: sqrt(area / SERIES_TARGET_PIXELS), at least SERIES_MIN_SCALE_M, rounded."""
+    scale = max(math.sqrt(area_ha * 10_000 / SERIES_TARGET_PIXELS), SERIES_MIN_SCALE_M)
+    return math.floor(scale + 0.5)
 
 
 def build_statistics_request(
@@ -65,7 +102,8 @@ def build_statistics_request(
     roi_lonlat: Geometry,
     start: date,
     end_exclusive: date,
-    max_cloud_percent: float,
+    interval: str,
+    scale_m: float,
 ) -> dict[str, Any]:
     utm = utm_epsg_for(roi_lonlat)
     return {
@@ -77,10 +115,12 @@ def build_statistics_request(
             "data": [
                 {
                     "type": SENTINEL_HUB_DATA_TYPE,
-                    "dataFilter": {"maxCloudCoverage": max_cloud_percent},
+                    # GEE series: no tile-level cloud filter (no dataFilter); masking is
+                    # per pixel in the evalscript.
                     "processing": {
                         "harmonizeValues": HARMONIZE_VALUES,
-                        "downsampling": CHART_DOWNSAMPLING,
+                        "upsampling": SERIES_DOWNSAMPLING,
+                        "downsampling": SERIES_DOWNSAMPLING,
                     },
                 }
             ],
@@ -90,71 +130,81 @@ def build_statistics_request(
                 "from": iso_z(day_start(start)),
                 "to": iso_z(day_start(end_exclusive)),
             },
-            "aggregationInterval": {"of": CHART_AGGREGATION_INTERVAL},
+            "aggregationInterval": {"of": interval},
+            "lastIntervalBehavior": "SHORTEN",
             "evalscript": statistics_evalscript(index),
-            "resx": CHART_SCALE_M,
-            "resy": CHART_SCALE_M,
+            "resx": scale_m,
+            "resy": scale_m,
         },
     }
 
 
-def fetch_time_series(
+def fetch_interval_means(
     client: CopernicusClient,
     index: IndexDefinition,
     roi_lonlat: Geometry,
     start: date,
     end_exclusive: date,
-    max_cloud_percent: float,
-) -> TimeSeries:
-    observations: dict[date, Observation] = {}
-    empty_days = 0
+    interval: str,
+    scale_m: float,
+) -> WindowMeans:
+    """One Statistical API request; intervals without a valid pixel map to None."""
+    request = build_statistics_request(index, roi_lonlat, start, end_exclusive, interval, scale_m)
+    body = client.post_json(client.config.COPERNICUS_STATISTICS_URL, request)
+    means: dict[date, float | None] = {}
     errors: list[str] = []
-    for chunk_start, chunk_end in year_chunks(start, end_exclusive):
-        request = build_statistics_request(
-            index, roi_lonlat, chunk_start, chunk_end, max_cloud_percent
-        )
-        body = client.post_json(client.config.COPERNICUS_STATISTICS_URL, request)
-        for entry in body.get("data", []):
-            parsed = parse_interval(entry)
-            if isinstance(parsed, str):
-                errors.append(parsed)
-            elif parsed is None:
-                empty_days += 1
-            elif start <= parsed.date < end_exclusive:
-                observations[parsed.date] = parsed
-    return TimeSeries(
-        observations=[observations[d] for d in sorted(observations)],
-        days_without_valid_pixels=empty_days,
-        interval_errors=errors,
-        crs_epsg=utm_epsg_for(roi_lonlat),
+    for entry in body.get("data", []):
+        parsed = parse_interval(entry)
+        if isinstance(parsed, str):
+            errors.append(parsed)
+        elif parsed is not None:
+            means[parsed[0]] = parsed[1]
+    return WindowMeans(means, errors)
+
+
+def window_mean(
+    client: CopernicusClient,
+    index: IndexDefinition,
+    roi_lonlat: Geometry,
+    start: date,
+    end_exclusive: date,
+    scale_m: float,
+) -> tuple[float | None, list[str]]:
+    """GEE windowMean for one arbitrary [start, end) window: (mean or None, errors)."""
+    interval = f"P{(end_exclusive - start).days}D"
+    result = fetch_interval_means(
+        client, index, roi_lonlat, start, end_exclusive, interval, scale_m
     )
+    return result.means.get(start), result.interval_errors
 
 
-def parse_interval(entry: dict[str, Any]) -> Observation | str | None:
-    """An Observation, None for a day without valid pixels, or an error message."""
+def window_chunks(windows: list[Window]) -> list[list[Window]]:
+    """Consecutive windows grouped into requests of about one year each."""
+    chunks: list[list[Window]] = []
+    for w in windows:
+        if chunks and (w.end - chunks[-1][0].start).days <= SERIES_WINDOWS_PER_REQUEST_DAYS:
+            chunks[-1].append(w)
+        else:
+            chunks.append([w])
+    return chunks
+
+
+def parse_interval(entry: dict[str, Any]) -> tuple[date, float | None] | str | None:
+    """(interval start, ROI mean or None if no valid pixel), an error message, or None."""
     interval_from = (entry.get("interval") or {}).get("from", "")
     if "error" in entry:
         error = entry["error"]
         message = error.get("message") if isinstance(error, dict) else error
         return f"{interval_from[:10]}: {message}"
-
+    if not interval_from:
+        return None
+    day = datetime.fromisoformat(interval_from.replace("Z", "+00:00")).date()
     stats = (((entry.get("outputs") or {}).get("index") or {}).get("bands", {}).get("B0", {})).get(
         "stats"
     ) or {}
-    sample_count = int(stats.get("sampleCount") or 0)
-    valid = sample_count - int(stats.get("noDataCount") or 0)
+    valid = int(stats.get("sampleCount") or 0) - int(stats.get("noDataCount") or 0)
     mean = _number(stats.get("mean"))
-    if valid <= 0 or mean is None:
-        return None
-    return Observation(
-        date=datetime.fromisoformat(interval_from.replace("Z", "+00:00")).date(),
-        mean=mean,
-        min=_number(stats.get("min")),
-        max=_number(stats.get("max")),
-        st_dev=_number(stats.get("stDev")),
-        valid_pixels=valid,
-        sample_count=sample_count,
-    )
+    return day, (mean if valid > 0 else None)
 
 
 def _number(value: Any) -> float | None:

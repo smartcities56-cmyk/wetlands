@@ -7,11 +7,12 @@ Requires COPERNICUS_CLIENT_ID / COPERNICUS_CLIENT_SECRET in the backend
 environment and exported ROI polygons in WETLAND_ROI_DIR. Without them it
 stops and says so; it never substitutes synthetic data.
 
-Records, per site: Catalog results and scene selection, an axis-order probe,
-the four index maps (dimensions, bounds, pixel counts, response sizes) and the
-four time series (point counts, sample counts). With --gee-dir pointing at the
-CSVs from docs/validation/gee/phase-j-reference-export.js it also compares
-cloud metadata, selected scenes and chart values.
+Records, per site: Catalog results for the map composite period, an axis-order
+probe, the four index map composites (dimensions, bounds, pixel counts,
+response sizes) and the four window time series (window counts, gap-filling
+sources, statistics). With --gee-dir it also compares cloud metadata against
+scenes_<asset>.csv and window values against series_<asset>_<INDEX>.csv, the
+CSV downloaded from the GEE app (columns Window_start, ..., Value).
 """
 
 import argparse
@@ -19,17 +20,18 @@ import csv
 import json
 import statistics as stats
 import sys
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from shapely.geometry import Point, box, shape
 
+from app.processing.water_quality import methodology
 from app.processing.water_quality.indices import INDICES
 from app.processing.water_quality.methodology import (
-    DEFAULT_END_EXCLUSIVE,
     DEFAULT_MAX_CLOUD_PERCENT,
-    DEFAULT_START,
+    MAP_INITIAL_DATE,
+    SERIES_START,
 )
 from app.services.copernicus import catalog
 from app.services.copernicus.catalog import CATALOG_MEDIA_TYPE
@@ -74,19 +76,18 @@ def _axis_probe(client, roi) -> dict[str, Any]:
     return results
 
 
-def _series_summary(points) -> dict[str, Any]:
+def _series_summary(ts) -> dict[str, Any]:
+    points = ts.points
     if not points:
-        return {"points": 0}
-    samples = [p.sample_count for p in points]
+        return {"windows": 0}
     return {
-        "points": len(points),
-        "first": points[0].date.isoformat(),
-        "last": points[-1].date.isoformat(),
-        "mean_min": min(p.mean for p in points),
-        "mean_max": max(p.mean for p in points),
-        "sample_count_median": stats.median(samples),
-        "sample_count_min": min(samples),
-        "valid_pixels_min": min(p.valid_pixels for p in points),
+        "windows": len(points),
+        "first": points[0].window_start.isoformat(),
+        "last": points[-1].window_start.isoformat(),
+        "sources": ts.summary.counts if ts.summary else {},
+        "mean": ts.summary.mean if ts.summary else None,
+        "status": ts.status.name if ts.status else None,
+        "scale_m": ts.traceability.spatial.resolution_m,
     }
 
 
@@ -101,7 +102,7 @@ def _gee_date(row: dict[str, str]) -> date:
     return datetime.fromisoformat(row["time_start"].replace("Z", "+00:00")).date()
 
 
-def _compare(asset: str, gee_dir: Path, scenes, selected, results) -> dict[str, Any]:
+def _compare(asset: str, gee_dir: Path, scenes, results) -> dict[str, Any]:
     out: dict[str, Any] = {}
     gee_scenes = _read_csv(gee_dir / f"scenes_{asset}.csv")
     if gee_scenes:
@@ -123,45 +124,24 @@ def _compare(asset: str, gee_dir: Path, scenes, selected, results) -> dict[str, 
             "abs_diff_mean": stats.fmean(diffs) if diffs else None,
             "identical_count": sum(1 for d in diffs if d < 1e-6),
         }
-    gee_selection = _read_csv(gee_dir / f"map_selection_{asset}.csv")
-    if gee_selection:
-        row = gee_selection[0]
-        out["map_selection"] = {
-            "gee_image_id": row["image_id"],
-            "gee_date": _gee_date(row).isoformat(),
-            "gee_tile": row.get("mgrs_tile"),
-            "gee_qa60_unmasked_pixels": {
-                r["index"]: r["qa60_unmasked_pixels_in_roi"] for r in gee_selection
-            },
-            "gee_index_valid_pixels": {
-                r["index"]: r["index_valid_pixels_in_roi_20m"] for r in gee_selection
-            },
-            "sentinel_hub_scene_id": selected.id if selected else None,
-            "sentinel_hub_date": selected.acquired_at.date().isoformat() if selected else None,
-            "sentinel_hub_tile": selected.tile_id if selected else None,
-        }
     series_cmp = {}
     for index_key in INDICES:
         name = index_key.value
-        rows = [r for r in _read_csv(gee_dir / f"series_{asset}_{name}.csv") if r.get("mean")]
+        rows = [r for r in _read_csv(gee_dir / f"series_{asset}_{name}.csv") if r.get("Value")]
         ts = results.get("timeseries", {}).get(name, {}).get("_points")
         if not rows or ts is None:
             continue
-        by_day: dict[date, list[float]] = {}
-        for r in rows:
-            by_day.setdefault(_gee_date(r), []).append(float(r["mean"]))
-        ours = {p.date: p.mean for p in ts}
-        single = [abs(ours[d] - v[0]) for d, v in by_day.items() if len(v) == 1 and d in ours]
+        gee = {date.fromisoformat(r["Window_start"]): float(r["Value"]) for r in rows}
+        ours = {p.window_start: p.value for p in ts if p.value is not None}
+        diffs = [abs(ours[d] - v) for d, v in gee.items() if d in ours]
         series_cmp[name] = {
-            "gee_points": len(rows),
-            "gee_days": len(by_day),
-            "gee_multi_granule_days": sum(1 for v in by_day.values() if len(v) > 1),
-            "sentinel_hub_points": len(ts),
-            "comparable_single_granule_days": len(single),
-            "mean_abs_diff": stats.fmean(single) if single else None,
-            "max_abs_diff": max(single) if single else None,
-            "days_only_in_gee": len(set(by_day) - set(ours)),
-            "days_only_in_sentinel_hub": len(set(ours) - set(by_day)),
+            "gee_windows": len(gee),
+            "sentinel_hub_windows": len(ts),
+            "compared_windows": len(diffs),
+            "mean_abs_diff": stats.fmean(diffs) if diffs else None,
+            "max_abs_diff": max(diffs) if diffs else None,
+            "windows_only_in_gee": len(set(gee) - set(ours)),
+            "windows_only_in_sentinel_hub": len(set(ours) - set(gee)),
         }
     if series_cmp:
         out["series"] = series_cmp
@@ -170,10 +150,15 @@ def _compare(asset: str, gee_dir: Path, scenes, selected, results) -> dict[str, 
 
 def run(site_ids: list[int], gee_dir: Path | None) -> dict[str, Any]:
     client = get_copernicus_client()
+    today = methodology.today()
+    map_start = MAP_INITIAL_DATE
+    map_end = methodology.composite_end(today) + timedelta(days=1)
+    series_end = methodology.series_end(today)
     manifest = {e.gee_asset_name: e for e in load_manifest().values()}
     report: dict[str, Any] = {
         "generated_at": datetime.now(UTC).isoformat(),
-        "period": [DEFAULT_START.isoformat(), DEFAULT_END_EXCLUSIVE.isoformat()],
+        "map_period": [map_start.isoformat(), map_end.isoformat()],
+        "series_period": [SERIES_START.isoformat(), series_end.isoformat()],
         "sites": {},
     }
     gee_asset = {e.ramsar_site_id: e.gee_asset_name for e in manifest.values()}
@@ -195,11 +180,10 @@ def run(site_ids: list[int], gee_dir: Path | None) -> dict[str, Any]:
         record["roi_area_ha"] = resolved.area_ha
         record["axis_probe"] = _axis_probe(client, roi)
 
-        request = analysis.AnalysisRequest(
-            site_id, DEFAULT_START, DEFAULT_END_EXCLUSIVE, DEFAULT_MAX_CLOUD_PERCENT
-        )
-        scenes = catalog.search_scenes(client, roi, DEFAULT_START, DEFAULT_END_EXCLUSIVE)
-        selected = catalog.select_least_cloudy(scenes, DEFAULT_MAX_CLOUD_PERCENT)
+        request = analysis.AnalysisRequest(site_id, map_start, map_end, DEFAULT_MAX_CLOUD_PERCENT)
+        series_request = analysis.AnalysisRequest(site_id, SERIES_START, series_end, None)
+        scenes = catalog.search_scenes(client, roi, map_start, map_end)
+        eligible = catalog.below_cloud_threshold(scenes, DEFAULT_MAX_CLOUD_PERCENT)
         clouds = [s.cloud_cover for s in scenes if s.cloud_cover is not None]
         record["catalog"] = {
             "items": len(scenes),
@@ -212,17 +196,7 @@ def run(site_ids: list[int], gee_dir: Path | None) -> dict[str, Any]:
             "items_at_100_percent": sum(1 for c in clouds if c >= 100),
             "roi_coverage_min": min((s.roi_coverage for s in scenes), default=None),
             "processing_baselines": sorted({s.processing_baseline or "?" for s in scenes}),
-            "ties_at_minimum": sum(1 for c in clouds if clouds and c == min(clouds)),
-            "selected": None
-            if selected is None
-            else {
-                "id": selected.id,
-                "acquired_at": selected.acquired_at.isoformat(),
-                "tile": selected.tile_id,
-                "cloud_cover": selected.cloud_cover,
-                "roi_coverage": selected.roi_coverage,
-                "processing_baseline": selected.processing_baseline,
-            },
+            "composite_scenes": len(eligible),
             "lowest_10": [
                 {
                     "id": s.id,
@@ -266,19 +240,17 @@ def run(site_ids: list[int], gee_dir: Path | None) -> dict[str, Any]:
         record["timeseries"] = {}
         for index in INDICES.values():
             try:
-                ts = analysis.build_time_series(client, index, request)
+                ts = analysis.build_time_series(client, index, series_request)
             except CopernicusError as exc:
                 record["timeseries"][index.key.value] = {"error": f"{type(exc).__name__}: {exc}"}
                 continue
-            summary = _series_summary(ts.points)
-            summary["days_without_valid_pixels"] = ts.days_without_valid_pixels
-            summary["expected_1km_pixels_from_area"] = round(resolved.area_ha / 100, 2)
+            summary = _series_summary(ts)
             summary["request_crs"] = ts.traceability.spatial.request_crs
             summary["_points"] = ts.points
             record["timeseries"][index.key.value] = summary
 
         if gee_dir is not None:
-            record["gee_comparison"] = _compare(asset, gee_dir, scenes, selected, record)
+            record["gee_comparison"] = _compare(asset, gee_dir, scenes, record)
         for ts_record in record["timeseries"].values():
             ts_record.pop("_points", None)
     return report

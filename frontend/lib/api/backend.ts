@@ -13,7 +13,7 @@ export class BackendError extends Error {
 
 /**
  * Server-side call to the backend API (Server Components / Server Actions
- * only — the bearer token never reaches the browser).
+ * only; the bearer token never reaches the browser).
  */
 export async function backendFetch<T>(
   path: string,
@@ -49,7 +49,7 @@ export async function backendFetch<T>(
           : body.detail;
       }
     } catch {
-      // Non-JSON error body — keep the generic message.
+      // Non-JSON error body: keep the generic message.
     }
     throw new BackendError(response.status, detail);
   }

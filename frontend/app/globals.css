@@ -59,7 +59,7 @@
 :root {
   /* Palette: deep indigo-navy (identity, masthead), sedge green (the
      wetland accent: rules, active markers), light water-blue neutrals, and
-     navy-tinted charcoal text. Low chroma throughout — no neon, no
+     navy-tinted charcoal text. Low chroma throughout: no neon, no
      gradients, no saturated card fills. */
   --background: oklch(0.985 0.008 235);
   --foreground: oklch(0.23 0.02 262);
@@ -164,7 +164,7 @@
 
 @layer components {
   /* Consistent vertical rhythm between page sections. Deliberately
-     compact — this is an information portal, not a landing page. */
+     compact: this is an information portal, not a landing page. */
   .section-y {
     @apply py-10 md:py-14;
   }

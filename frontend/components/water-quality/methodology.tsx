@@ -1,9 +1,9 @@
 import type { IndexDefinition } from "@/types/water-quality";
 
 /**
- * Compact methodology summary. Formulas and bands are rendered from the
- * backend's index definitions; the text follows the project specification
- * (docs/gee-functional-specification.md).
+ * Compact methodology summary. Formulas, status classes, references and
+ * limitations are rendered from the backend's index definitions; the text
+ * follows the project specification (docs/gee-functional-specification.md §29).
  */
 export function Methodology({ indices }: { indices: IndexDefinition[] }) {
   return (
@@ -15,7 +15,7 @@ export function Methodology({ indices }: { indices: IndexDefinition[] }) {
         id="wq-methodology"
         className="text-sm font-semibold tracking-wide text-muted-foreground uppercase"
       >
-        Methodology
+        Methodology &amp; limitations
       </h2>
       <div className="mt-3 grid gap-6 text-sm leading-relaxed text-foreground/85 lg:grid-cols-2">
         <div className="space-y-3">
@@ -35,17 +35,32 @@ export function Methodology({ indices }: { indices: IndexDefinition[] }) {
             coordinates.
           </p>
           <p>
-            <strong className="text-foreground">Map.</strong> The Sentinel-2 acquisition with the
-            lowest tile-level cloud cover in the selected period, at 10 m where the wetland size
-            allows (coarser for very large sites). Cloud and cirrus pixels (Sentinel-2 scene classes
-            8, 9 and 10) are masked.
+            <strong className="text-foreground">Map.</strong> A composite of every Sentinel-2
+            acquisition from 1 June 2025 to today: certain cloud (cloud probability 100 %), snow
+            (snow probability 5 % or more), cloud shadow and thin cirrus are masked per pixel, and
+            each pixel shows its most recent valid observation of the selected index, at 10 m where
+            the wetland size allows (coarser for very large sites).
           </p>
           <p>
-            <strong className="text-foreground">Time series.</strong> The mean index over the
-            wetland at 1000 m for every day with a Sentinel-2 acquisition in the period, without a
-            cloud mask. Only actual acquisition days are plotted; Sentinel-2&apos;s nominal 5-day
-            revisit does not guarantee a usable observation on any given date, and gaps are not
-            filled.
+            <strong className="text-foreground">Time series.</strong> 5-day composites from 1
+            November 2023 to today. In every window, no-data, defective, cloud, cloud-shadow, cirrus
+            and snow pixels are masked (Sentinel-2 scene classification); the median of the valid
+            pixels is averaged over the wetland at about 20,000 pixels per site (never finer than 20
+            m). The dashed line is the period mean; the dark line is a linear trend.
+          </p>
+          <p>
+            <strong className="text-foreground">Gap filling.</strong> Every window gives one
+            observation, so every site has the same number of observations. A window without valid
+            pixels is filled in this order: (1) valid pixels within ±10 days; (2) linear
+            interpolation between valid windows at most 30 days apart, using images from up to 90
+            days before the start as anchors; (3) the same window of the previous 3 years, shifted
+            to join the nearest real values; (4) the nearest available value. Each window&apos;s
+            source is listed in the data table and CSV. Statistics are calculated over all
+            observations.
+          </p>
+          <p>
+            <strong className="text-foreground">Status class.</strong> An indicative screening class
+            derived from the period mean, not a calibrated measurement.
           </p>
         </div>
         <div>
@@ -56,7 +71,7 @@ export function Methodology({ indices }: { indices: IndexDefinition[] }) {
             <thead>
               <tr className="border-b border-border text-xs text-muted-foreground">
                 <th className="py-1.5 pr-3 font-semibold">Index</th>
-                <th className="py-1.5 pr-3 font-semibold">Formula</th>
+                <th className="py-1.5 pr-3 font-semibold">Formula and status classes</th>
               </tr>
             </thead>
             <tbody>
@@ -66,8 +81,20 @@ export function Methodology({ indices }: { indices: IndexDefinition[] }) {
                     <span className="font-semibold text-foreground">{index.key}</span>
                     <span className="block text-xs text-muted-foreground">{index.name}</span>
                   </td>
-                  <td className="py-2 pr-3 align-top font-mono text-xs text-foreground">
-                    {index.formula}
+                  <td className="py-2 pr-3 align-top text-xs">
+                    <span className="font-mono text-foreground">{index.formula}</span>
+                    <span className="block text-muted-foreground">
+                      {index.purpose} Bands: {index.band_note}.
+                    </span>
+                    <span className="mt-1 block text-foreground/85">
+                      {index.classes.map((c) => `${c.range} ${c.name.toLowerCase()}`).join(" · ")}
+                    </span>
+                    <span className="mt-1 block text-muted-foreground">
+                      Limitations: {index.limits}
+                    </span>
+                    <span className="mt-1 block text-muted-foreground italic">
+                      {index.reference}
+                    </span>
                   </td>
                 </tr>
               ))}
