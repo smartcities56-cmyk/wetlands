@@ -74,6 +74,19 @@ function groupServices(items: string[]) {
   return groups;
 }
 
+/** Short paraphrases of the nine Ramsar criteria for Wetlands of International Importance. */
+const CRITERIA: Record<number, string> = {
+  1: "Representative, rare or unique wetland type",
+  2: "Supports vulnerable or threatened species and communities",
+  3: "Supports populations important for regional biodiversity",
+  4: "Supports species at a critical life-cycle stage, or gives refuge",
+  5: "Regularly supports 20,000 or more waterbirds",
+  6: "Regularly supports 1% of a waterbird population",
+  7: "Supports a significant share of indigenous fish",
+  8: "Important fish food source, spawning ground or nursery",
+  9: "Regularly supports 1% of a non-avian wetland animal population",
+};
+
 /** Wetland type codes arrive as "A: Permanent shallow marine waters". */
 function splitType(type: string) {
   const match = /^([A-Za-z0-9]+):\s*(.*)$/.exec(type);
@@ -253,7 +266,13 @@ export default async function WetlandDetailPage({ params }: PageProps<"/wetlands
                   </ul>
                 </div>
               ))}
-              <div className="rounded-md border border-border bg-card p-4 sm:col-span-2">
+              <div
+                className={cn(
+                  "rounded-md border border-border bg-card p-4",
+                  // Fill the empty half beside an odd number of type cards.
+                  groups.length % 2 === 0 && "sm:col-span-2",
+                )}
+              >
                 <h3 className="text-sm font-semibold text-primary">Ramsar criteria met</h3>
                 <p className="mt-1 text-xs text-muted-foreground">
                   The nine criteria under which a wetland qualifies as internationally important.
@@ -277,6 +296,25 @@ export default async function WetlandDetailPage({ params }: PageProps<"/wetlands
                     );
                   })}
                 </ol>
+                {site.criteria.length ? (
+                  <ul
+                    className={cn(
+                      "mt-4 grid gap-x-6 gap-y-1.5 border-t border-border pt-3 text-xs",
+                      groups.length % 2 === 0 && "md:grid-cols-2",
+                    )}
+                  >
+                    {[...site.criteria]
+                      .sort((a, b) => a - b)
+                      .map((n) => (
+                        <li key={n} className="flex gap-2">
+                          <span className="w-4 shrink-0 font-bold text-sedge-strong tabular-nums">
+                            {n}
+                          </span>
+                          <span className="text-foreground/80">{CRITERIA[n]}</span>
+                        </li>
+                      ))}
+                  </ul>
+                ) : null}
               </div>
             </div>
           </section>
@@ -284,11 +322,13 @@ export default async function WetlandDetailPage({ params }: PageProps<"/wetlands
           {services.length ? (
             <section aria-labelledby="services">
               <SectionHeading id="services">Ecosystem services</SectionHeading>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {/* Columns, not a grid: each card keeps its own height instead of
+                  stretching to the tallest one in its row. */}
+              <div className="mt-4 gap-4 sm:columns-2">
                 {services.map((group) => (
                   <div
                     key={group.category}
-                    className="rounded-md border border-border border-t-4 border-t-sedge bg-card p-4"
+                    className="mb-4 break-inside-avoid rounded-md border border-border border-t-4 border-t-sedge bg-card p-4"
                   >
                     <h3 className="text-sm font-semibold text-foreground">{group.category}</h3>
                     {group.items.length ? (
@@ -417,47 +457,50 @@ export default async function WetlandDetailPage({ params }: PageProps<"/wetlands
             </ul>
           </SideCard>
 
-          <SideCard title="Water quality">
-            <p className="text-sm text-muted-foreground">
-              Sentinel-2 water-quality indices (NDCI, NDTI, NDWI, NDMI) and whether this site has a
-              validated analysis boundary.
+          {/* The analysis links follow the reader down the long main column. */}
+          <div className="space-y-5 lg:sticky lg:top-20">
+            <SideCard title="Water quality">
+              <p className="text-sm text-muted-foreground">
+                Sentinel-2 water-quality indices (NDCI, NDTI, NDWI, NDMI) and whether this site has
+                a validated analysis boundary.
+              </p>
+              <Link
+                href={`/water-quality?site=${site.id}`}
+                className="mt-2 inline-block rounded-sm border border-border px-2.5 py-1.5 text-sm font-medium text-primary transition-colors hover:border-primary/40 hover:bg-muted"
+              >
+                Water-quality analysis
+              </Link>
+            </SideCard>
+
+            <SideCard title="Climate monitoring">
+              <ul className="grid grid-cols-2 gap-2 text-sm">
+                {climateThemes.map((theme) => (
+                  <li key={theme.href}>
+                    <Link
+                      href={`${theme.href}?site=${site.id}`}
+                      className="block rounded-sm border border-border px-2.5 py-1.5 font-medium text-primary transition-colors hover:border-primary/40 hover:bg-muted"
+                    >
+                      {theme.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </SideCard>
+
+            <p className="px-1 text-xs text-muted-foreground">
+              Site information courtesy of the{" "}
+              <a
+                href={ramsarCredit.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2 hover:text-primary"
+              >
+                {ramsarCredit.text}
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+              .
             </p>
-            <Link
-              href={`/water-quality?site=${site.id}`}
-              className="mt-2 inline-block rounded-sm border border-border px-2.5 py-1.5 text-sm font-medium text-primary transition-colors hover:border-primary/40 hover:bg-muted"
-            >
-              Water-quality analysis
-            </Link>
-          </SideCard>
-
-          <SideCard title="Climate monitoring">
-            <ul className="grid grid-cols-2 gap-2 text-sm">
-              {climateThemes.map((theme) => (
-                <li key={theme.href}>
-                  <Link
-                    href={`${theme.href}?site=${site.id}`}
-                    className="block rounded-sm border border-border px-2.5 py-1.5 font-medium text-primary transition-colors hover:border-primary/40 hover:bg-muted"
-                  >
-                    {theme.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </SideCard>
-
-          <p className="px-1 text-xs text-muted-foreground">
-            Site information courtesy of the{" "}
-            <a
-              href={ramsarCredit.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2 hover:text-primary"
-            >
-              {ramsarCredit.text}
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-            .
-          </p>
+          </div>
         </aside>
       </PageContainer>
     </>
