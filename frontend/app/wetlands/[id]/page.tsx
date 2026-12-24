@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
-import { SiteGallery } from "@/components/wetlands/site-gallery";
+import { SiteGallery, SiteHero } from "@/components/wetlands/site-gallery";
 import { SiteMapPanel } from "@/components/wetlands/site-map-panel";
 import { climateThemes, ramsarCredit } from "@/config/site";
 import { getRamsarSite, getRamsarSites, getSitePoints, type RamsarSite } from "@/lib/data/ramsar";
@@ -146,7 +146,7 @@ export default async function WetlandDetailPage({ params }: PageProps<"/wetlands
   const site = getRamsarSite(Number(id));
   if (!site) notFound();
 
-  const images = getSiteImages(site.id, site.name);
+  const [leadImage, ...moreImages] = getSiteImages(site.id, site.name);
   const groups = Object.entries(site.wetlandTypes);
   const services = groupServices(site.ecosystemServices);
   const elevation =
@@ -171,7 +171,7 @@ export default async function WetlandDetailPage({ params }: PageProps<"/wetlands
 
   const sections = [
     { id: "about", title: "About the site", show: true },
-    { id: "photographs", title: "Photographs", show: true },
+    { id: "photographs", title: "More photographs", show: moreImages.length > 0 },
     { id: "character", title: "Wetland character", show: true },
     { id: "services", title: "Ecosystem services", show: services.length > 0 },
     { id: "threats", title: "Reported threats", show: site.threats.length > 0 },
@@ -205,6 +205,13 @@ export default async function WetlandDetailPage({ params }: PageProps<"/wetlands
 
       <PageContainer className="grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:py-12">
         <div className="min-w-0 space-y-12">
+          {/* Lead photograph first, level with the map at the top of the sidebar. */}
+          {leadImage ? (
+            <div className="mb-6!">
+              <SiteHero image={leadImage} />
+            </div>
+          ) : null}
+
           <nav aria-label="On this page" className="mb-8!">
             <ul className="flex flex-wrap gap-2">
               {sections.map((s) => (
@@ -236,12 +243,14 @@ export default async function WetlandDetailPage({ params }: PageProps<"/wetlands
             </div>
           </section>
 
-          <section aria-labelledby="photographs">
-            <SectionHeading id="photographs">Photographs</SectionHeading>
-            <div className="mt-4">
-              <SiteGallery images={images} siteName={site.name} />
-            </div>
-          </section>
+          {moreImages.length ? (
+            <section aria-labelledby="photographs">
+              <SectionHeading id="photographs">More photographs</SectionHeading>
+              <div className="mt-4">
+                <SiteGallery images={moreImages} siteName={site.name} />
+              </div>
+            </section>
+          ) : null}
 
           <section aria-labelledby="character">
             <SectionHeading id="character">Wetland character</SectionHeading>
@@ -277,14 +286,14 @@ export default async function WetlandDetailPage({ params }: PageProps<"/wetlands
                 <p className="mt-1 text-xs text-muted-foreground">
                   The nine criteria under which a wetland qualifies as internationally important.
                 </p>
-                <ol className="mt-3 flex flex-wrap gap-2" aria-label="Criteria 1 to 9">
+                <ol className="mt-3 flex flex-wrap gap-1.5" aria-label="Criteria 1 to 9">
                   {Array.from({ length: 9 }, (_, i) => i + 1).map((n) => {
                     const met = site.criteria.includes(n);
                     return (
                       <li
                         key={n}
                         className={cn(
-                          "flex size-9 items-center justify-center rounded-full text-sm font-bold",
+                          "flex size-8 items-center justify-center rounded-full text-sm font-bold",
                           met
                             ? "bg-sedge-strong text-white"
                             : "border border-dashed border-border text-muted-foreground",

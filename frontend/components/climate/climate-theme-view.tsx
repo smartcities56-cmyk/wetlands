@@ -78,56 +78,74 @@ function Definition({
 /** Photo and short introduction for the selected site, where one has been written. */
 function SiteIntroCard({ site }: { site: RamsarSitePoint }) {
   const intro = siteIntros[site.id];
+  const place = `${site.district ? `${site.district}, ` : ""}${site.state} · Ramsar Site since ${site.designationYear}`;
+  const profileLink = (
+    <Link
+      href={`/wetlands/${site.id}`}
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-border px-3 py-1.5 text-sm font-semibold text-primary transition-colors hover:border-primary/40 hover:bg-muted"
+    >
+      Site profile
+      <ArrowRight className="size-4" aria-hidden="true" />
+    </Link>
+  );
+
+  if (!intro) {
+    return (
+      <section
+        aria-labelledby="site-intro-title"
+        className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-border bg-card p-5"
+      >
+        <div>
+          <h2 id="site-intro-title" className="text-lg font-bold text-foreground">
+            {site.name}
+          </h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">{place}</p>
+        </div>
+        {profileLink}
+      </section>
+    );
+  }
+
   return (
     <section
       aria-labelledby="site-intro-title"
-      className={cn(
-        "overflow-hidden rounded-sm border border-border bg-card",
-        intro && "md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
-      )}
+      className="overflow-hidden rounded-sm border border-border bg-card shadow-xs"
     >
-      {intro ? (
-        // Photo keeps its own shape when stacked on small screens; beside the
-        // text it fills the full height of the card.
+      {/* Cover photo above, with the site name set over its darkened lower edge. */}
+      <div className="relative h-56 bg-muted sm:h-72 lg:h-80">
+        <Image
+          key={intro.image}
+          src={intro.image}
+          alt={intro.alt}
+          fill
+          sizes="(min-width: 1280px) 80rem, 100vw"
+          className="object-cover"
+        />
         <div
-          className="relative aspect-(--intro-aspect) bg-muted md:aspect-auto md:min-h-64"
-          style={{ "--intro-aspect": intro.aspect ?? "3 / 2" } as React.CSSProperties}
-        >
-          <Image
-            key={intro.image}
-            src={intro.image}
-            alt={intro.alt}
-            fill
-            sizes="(min-width: 768px) 40vw, 100vw"
-            className="object-cover"
-          />
-          {intro.credit ? (
-            <span className="absolute right-0 bottom-0 max-w-full truncate bg-black/55 px-2 py-0.5 text-[11px] text-white">
-              Photo: {intro.credit}
-            </span>
-          ) : null}
+          aria-hidden="true"
+          className="absolute inset-0 bg-linear-to-t from-black/75 via-black/20 to-transparent"
+        />
+        <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-6">
+          <h2
+            id="site-intro-title"
+            className="text-xl font-bold tracking-tight drop-shadow-sm sm:text-2xl"
+          >
+            {site.name}
+          </h2>
+          <p className="mt-1 text-sm text-white/85">{place}</p>
         </div>
-      ) : null}
-      <div className="p-5 md:p-6 md:self-center">
-        <h2 id="site-intro-title" className="text-base font-bold text-foreground md:text-lg">
-          {site.name}
-        </h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {site.district ? `${site.district}, ` : ""}
-          {site.state} · Ramsar Site since {site.designationYear}
-        </p>
-        {intro ? (
-          <p className="mt-3 max-w-prose text-sm leading-relaxed text-foreground/85 md:text-[0.9375rem]">
-            {intro.description}
-          </p>
+        {intro.credit ? (
+          <span className="absolute top-0 right-0 max-w-[70%] truncate rounded-bl-sm bg-black/50 px-2 py-0.5 text-[11px] text-white/90">
+            Photo: {intro.credit}
+          </span>
         ) : null}
-        <Link
-          href={`/wetlands/${site.id}`}
-          className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
-        >
-          Site profile
-          <ArrowRight className="size-4" aria-hidden="true" />
-        </Link>
+      </div>
+      {/* Description below the photo. */}
+      <div className="flex flex-col gap-4 p-5 sm:p-6 md:flex-row md:items-end md:justify-between md:gap-10">
+        <p className="max-w-4xl text-[0.9375rem] leading-relaxed text-foreground/85">
+          {intro.description}
+        </p>
+        {profileLink}
       </div>
     </section>
   );
