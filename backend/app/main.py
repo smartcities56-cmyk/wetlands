@@ -9,7 +9,7 @@ from sqlalchemy import Table, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.router import api_router
-from app.core.config import settings
+from app.core.config import BACKEND_DIR, settings
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.models import AnalysisResult, Dataset, User
@@ -19,8 +19,25 @@ from app.services.users import seed_initial_admin
 logger = logging.getLogger(__name__)
 
 
+def _apply_migrations() -> None:
+    """Brings the database schema up to date (alembic upgrade head)."""
+    from alembic.config import Config
+
+    from alembic import command
+
+    # No ini file: alembic then leaves the server's logging configuration alone.
+    config = Config()
+    config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    command.upgrade(config, "head")
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    if settings.AUTO_MIGRATE and engine.dialect.name != "sqlite":
+        try:
+            _apply_migrations()
+        except Exception:  # noqa: BLE001 - report, then serve what still works
+            logger.exception("Database migration failed (run `alembic upgrade head`).")
     if engine.dialect.name == "sqlite":
         # Local development without PostgreSQL: create the account and dataset
         # tables directly (PostGIS-backed tables are not used on SQLite).

@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     # PostgreSQL/PostGIS in deployment; sqlite:///./dev.db works for local
     # development without Docker (users + datasets tables only).
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/ramsar_wetlands"
+    # Apply pending Alembic migrations on startup (PostgreSQL), so a deployment
+    # works whatever its start command; `alembic upgrade head` stays available.
+    AUTO_MIGRATE: bool = True
 
     @field_validator("DATABASE_URL")
     @classmethod

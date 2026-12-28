@@ -110,3 +110,20 @@ def test_seed_publishes_bundled_files_once(client, tmp_path):
         assert seed_climate_datasets(db, tmp_path) == []
     assert client.get("/api/v1/climate/heat-waves").status_code == 404
     assert json.loads(climate_file())["theme"] == "heat-waves"
+
+
+def test_startup_migration_brings_a_database_to_head(tmp_path, monkeypatch):
+    """Deployments whose start command skips `alembic upgrade head` still get
+    the current schema (content column, analysis_results)."""
+    from sqlalchemy import create_engine, inspect
+
+    from app.core.config import settings
+    from app.main import _apply_migrations
+
+    url = f"sqlite:///{(tmp_path / 'fresh.db').as_posix()}"
+    monkeypatch.setattr(settings, "DATABASE_URL", url)
+    _apply_migrations()
+    _apply_migrations()  # idempotent
+    db = inspect(create_engine(url))
+    assert "analysis_results" in db.get_table_names()
+    assert "content" in {c["name"] for c in db.get_columns("datasets")}
