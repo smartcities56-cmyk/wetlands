@@ -36,7 +36,7 @@ class Settings(BaseSettings):
         # pick psycopg2 (not installed) for those, so pin the psycopg 3 driver.
         for prefix in ("postgresql://", "postgres://"):
             if v.startswith(prefix):
-                return "postgresql+psycopg://" + v[len(prefix):]
+                return "postgresql+psycopg://" + v[len(prefix) :]
         return v
 
     # --- Redis / Celery ---
@@ -63,6 +63,15 @@ class Settings(BaseSettings):
     # Ramsar Site list used to validate site numbers in uploads.
     RAMSAR_SITES_FILE: Path = BACKEND_DIR.parent / "frontend" / "data" / "ramsar-sites.json"
     MAX_UPLOAD_MB: int = 25
+    # On startup, a theme that has never had an upload is published from
+    # <CLIMATE_SEED_DIR>/<theme>.json (the datasets bundled with the portal),
+    # so a fresh database serves the same data as the site. Empty = no seeding.
+    CLIMATE_SEED_DIR: Path | None = BACKEND_DIR.parent / "frontend" / "data" / "climate"
+
+    @field_validator("CLIMATE_SEED_DIR", mode="before")
+    @classmethod
+    def _empty_seed_dir_is_none(cls, v: object) -> object:
+        return None if v == "" else v
 
     # --- Copernicus Data Space / Sentinel Hub ---
     # OAuth client credentials stay on the server; the frontend never sees them.

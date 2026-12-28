@@ -73,6 +73,8 @@ os.environ.update(
         "DATA_STORAGE_DIR": str(_TMP / "storage"),
         "CLIMATE_PUBLISH_DIR": str(_TMP / "published"),
         "RAMSAR_SITES_FILE": str(_SITES),
+        # Tests start with no published climate datasets (seeding is tested directly).
+        "CLIMATE_SEED_DIR": "",
         "LOGIN_MAX_ATTEMPTS": "3",
         "WETLAND_ROI_DIR": str(ROI_DIR),
         # Real imported ROIs are opted into per test (test_imported_roi, test_coverage).

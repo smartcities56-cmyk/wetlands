@@ -7,11 +7,15 @@ guaranteed to load on the site.
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import math
 import os
+import re
 import tempfile
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, TypeGuard
@@ -176,3 +180,205 @@ def publish_climate_file(raw: bytes, theme: str) -> Path:
 
 def unpublish_climate_file(theme: str) -> None:
     (Path(settings.CLIMATE_PUBLISH_DIR) / f"{theme}.json").unlink(missing_ok=True)
+
+
+# --- CSV uploads ---------------------------------------------------------------
+#
+# A CSV has one row per site and year and one column per indicator, the same
+# layout as the portal's CSV download, so a downloaded file can be edited and
+# uploaded again:
+#
+#   ramsar_site_id,site_name,state,year,hw_events (events/year),hw_days (days/year)
+#   2441,Lonar Lake,Maharashtra,2024,2,9
+#
+# Metric columns are "key (unit)" or just "key" when the theme's current dataset
+# already defines the key. An empty cell is a missing value. Labels,
+# descriptions, source, baseline and method carry over from the theme's
+# published dataset unless given with the upload.
+
+_SITE_COLUMNS = ("ramsar_site_id", "site_id", "ramsar_id", "ramsar_site_no", "site_no")
+_YEAR_COLUMNS = ("year",)
+# Descriptive columns of the download format; ignored on upload.
+_IGNORED_COLUMNS = ("site_name", "name", "state", "district")
+_HEADER = re.compile(r"^\s*([A-Za-z0-9_]+)\s*(?:\((.*)\))?\s*$")
+
+
+def _decode_text(raw: bytes) -> str:
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        # Spreadsheet programs on Windows often save CSV in the ANSI code page.
+        return raw.decode("cp1252", errors="replace")
+
+
+def _norm(name: str) -> str:
+    return name.strip().lower().replace(" ", "_")
+
+
+@dataclass
+class CsvConversion:
+    content: bytes | None = None
+    errors: list[str] = field(default_factory=list)
+
+
+def csv_to_climate_json(
+    raw: bytes,
+    theme: str,
+    *,
+    previous: dict[str, Any] | None = None,
+    source: str | None = None,
+    baseline: str | None = None,
+    method: str | None = None,
+) -> CsvConversion:
+    """Builds the portal's JSON dataset from a CSV upload (validated afterwards)."""
+    out = CsvConversion()
+    errors = out.errors
+
+    def add(message: str) -> bool:
+        if len(errors) < _MAX_ERRORS:
+            errors.append(message)
+        return len(errors) < _MAX_ERRORS
+
+    text = _decode_text(raw)
+    if not text.strip():
+        add("The CSV file is empty.")
+        return out
+    try:
+        dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel
+    rows = list(csv.reader(io.StringIO(text), dialect))
+    rows = [r for r in rows if any(c.strip() for c in r)]
+    if len(rows) < 2:
+        add("The CSV file needs a header row and at least one data row.")
+        return out
+
+    header = rows[0]
+    names = [_norm(h) for h in header]
+    site_col = next((i for i, n in enumerate(names) if n in _SITE_COLUMNS), None)
+    year_col = next((i for i, n in enumerate(names) if n in _YEAR_COLUMNS), None)
+    if site_col is None:
+        add('The CSV needs a "ramsar_site_id" column with the official Ramsar Site number.')
+    if year_col is None:
+        add('The CSV needs a "year" column.')
+    if errors or site_col is None or year_col is None:
+        return out
+
+    prev_metrics = {m["key"]: m for m in (previous or {}).get("metrics", []) if "key" in m}
+    metric_cols: list[tuple[int, dict[str, Any]]] = []
+    seen: set[str] = set()
+    for i, title in enumerate(header):
+        if i in (site_col, year_col) or names[i] in _IGNORED_COLUMNS or not title.strip():
+            continue
+        match = _HEADER.match(title)
+        if not match:
+            add(
+                f'Column "{title}": write metric columns as "key (unit)", '
+                'e.g. "hw_days (days/year)".'
+            )
+            continue
+        key, unit = match.group(1), (match.group(2) or "").strip()
+        if key in seen:
+            add(f'Column "{key}" appears more than once.')
+            continue
+        seen.add(key)
+        known = prev_metrics.get(key, {})
+        unit = unit or known.get("unit", "")
+        if not unit:
+            add(f'Column "{key}": add the unit in brackets, e.g. "{key} (days/year)".')
+            continue
+        metric: dict[str, Any] = {"key": key, "label": known.get("label") or key, "unit": unit}
+        if known.get("description"):
+            metric["description"] = known["description"]
+        metric_cols.append((i, metric))
+    if not metric_cols and not errors:
+        add("The CSV has no indicator columns besides the site and year.")
+    if errors:
+        return out
+
+    cells: dict[tuple[str, int], list[float | None]] = {}
+    for line_no, row in enumerate(rows[1:], start=2):
+        row = row + [""] * (len(header) - len(row))
+        site = row[site_col].strip()
+        year_text = row[year_col].strip()
+        if site.endswith(".0"):
+            site = site[:-2]
+        if not site.isdigit():
+            if not add(f'Row {line_no}: "{site}" is not a Ramsar Site number.'):
+                break
+            continue
+        try:
+            year = int(float(year_text))
+        except ValueError:
+            if not add(f'Row {line_no}: "{year_text}" is not a year.'):
+                break
+            continue
+        if (site, year) in cells:
+            if not add(f"Row {line_no}: site {site}, year {year} appears more than once."):
+                break
+            continue
+        values: list[float | None] = []
+        for i, metric in metric_cols:
+            cell = row[i].strip()
+            if cell == "" or cell.lower() in ("na", "nan", "null", "none", "-"):
+                values.append(None)
+                continue
+            number: float | None
+            try:
+                number = float(cell)
+            except ValueError:
+                number = None
+                if dialect.delimiter != ",":
+                    # Semicolon CSV from a locale with a decimal comma.
+                    try:
+                        number = float(cell.replace(",", "."))
+                    except ValueError:
+                        number = None
+            if number is None or not math.isfinite(number):
+                add(f'Row {line_no}, column "{metric["key"]}": "{cell}" is not a number.')
+                values.append(None)
+                continue
+            values.append(int(number) if number.is_integer() else number)
+        cells[(site, year)] = values
+    if errors:
+        if len(errors) >= _MAX_ERRORS:
+            errors.append("Further problems were not listed. Fix the ones above and upload again.")
+        return out
+
+    years = sorted({year for _, year in cells})
+    index = {year: n for n, year in enumerate(years)}
+    sites = sorted({site for site, _ in cells}, key=int)
+    metrics = []
+    for m, (_, metric) in enumerate(metric_cols):
+        by_site: dict[str, list[float | None]] = {}
+        for site in sites:
+            series: list[float | None] = [None] * len(years)
+            for year in years:
+                row_values = cells.get((site, year))
+                if row_values is not None:
+                    series[index[year]] = row_values[m]
+            by_site[site] = series
+        metrics.append({**metric, "values": by_site})
+
+    prev = previous or {}
+    dataset: dict[str, Any] = {
+        "theme": theme,
+        "source": (source or "").strip() or prev.get("source", ""),
+        "baseline": (baseline or "").strip() or prev.get("baseline", ""),
+        "updated": datetime.now(UTC).date().isoformat(),
+        "years": years,
+        "metrics": metrics,
+    }
+    chosen_method = (method or "").strip() or prev.get("method")
+    if chosen_method:
+        dataset["method"] = chosen_method
+    if not dataset["source"]:
+        add("Enter the data source: this theme has no published dataset to take it from.")
+    if not dataset["baseline"]:
+        add(
+            "Enter the baseline / reference period: this theme has no published dataset "
+            "to take it from."
+        )
+    if not errors:
+        out.content = json.dumps(dataset, ensure_ascii=False).encode("utf-8")
+    return out

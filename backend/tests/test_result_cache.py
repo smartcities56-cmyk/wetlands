@@ -176,3 +176,27 @@ def test_map_cloud_threshold_filters_composite_scenes(client, chilika_roi, senti
     assert body["composite"]["scene_count"] == 1
     data_filter = sentinel_hub.requests["process"][0]["input"]["data"][0]["dataFilter"]
     assert data_filter["maxCloudCoverage"] == 5
+
+
+def test_database_cache_survives_a_restart_and_expires(client):
+    first = rc.DatabaseCache(rc.MemoryCache(1024 * 1024))
+    first.clear()
+    first.set("wq-result:k1", b"series", 3600)
+    first.set("wq-result:old", b"stale", -1)
+    # A new process: empty in-process cache, same database.
+    restarted = rc.DatabaseCache(rc.MemoryCache(1024 * 1024))
+    assert restarted.get("wq-result:k1") == b"series"
+    assert restarted.get("wq-result:old") is None
+    assert restarted.get("wq-result:missing") is None
+    restarted.clear()
+    assert rc.DatabaseCache(rc.MemoryCache(1024)).get("wq-result:k1") is None
+
+
+def test_database_backend_is_selected(monkeypatch):
+    monkeypatch.setattr(settings, "RESULT_CACHE_BACKEND", "database")
+    rc.get_result_cache.cache_clear()
+    try:
+        assert rc.get_result_cache().backend == "database"
+    finally:
+        monkeypatch.setattr(settings, "RESULT_CACHE_BACKEND", "memory")
+        rc.get_result_cache.cache_clear()

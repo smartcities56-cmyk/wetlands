@@ -1,0 +1,70 @@
+# Render Blueprint: the portal's FastAPI backend and its PostgreSQL database.
+# The Next.js frontend stays on Vercel; point its API_URL and
+# NEXT_PUBLIC_API_URL at this service's URL (see docs/deployment.md).
+services:
+  - type: web
+    name: wetlands-api
+    runtime: python
+    plan: free
+    region: singapore
+    # Built from the repository root: the backend also reads the Ramsar Site
+    # list and the bundled climate datasets in frontend/data/.
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - backend/**
+        - frontend/data/**
+        - render.yaml
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: wetlands-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      # The Vercel site; add more origins to the list if needed.
+      - key: CORS_ORIGINS
+        value: '["https://wetlands-evr1.vercel.app"]'
+      # First administrator, created only while there are no users. The
+      # password must be changed at first sign-in.
+      - key: INITIAL_ADMIN_USERNAME
+        value: admin
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false
+      # Copernicus Data Space (Sentinel Hub) OAuth client, for water quality.
+      - key: COPERNICUS_CLIENT_ID
+        sync: false
+      - key: COPERNICUS_CLIENT_SECRET
+        sync: false
+      # Analysis results are kept in the database: the free plan restarts
+      # after idling, and a time series costs minutes of Sentinel Hub quota.
+      - key: RESULT_CACHE_BACKEND
+        value: database
+      - key: RESULT_CACHE_MAX_MEMORY_MB
+        value: "64"
+      - key: RESULT_CACHE_TTL_TIMESERIES_SECONDS
+        value: "604800"
+      - key: RESULT_CACHE_TTL_MAP_SECONDS
+        value: "604800"
+      # Upload copies on the (temporary) disk; published datasets live in the
+      # database, so nothing is lost when the disk is reset.
+      - key: DATA_STORAGE_DIR
+        value: /tmp/wetlands/storage
+      - key: CLIMATE_PUBLISH_DIR
+        value: /tmp/wetlands/climate
+
+databases:
+  - name: wetlands-db
+    plan: free
+    region: singapore
+    databaseName: ramsar_wetlands
+    user: wetlands

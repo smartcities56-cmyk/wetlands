@@ -95,10 +95,15 @@ The admin area is at `/admin/login` (header link **Admin Login**).
    only works to set a new one: every other page and API call is refused
    until it is changed, and it cannot be reused. Changing a password signs out
    all other sessions.
-2. **Uploading:** *Upload dataset* takes one JSON file per climate theme, in
-   the format described in `frontend/data/climate/README.md`. The file is
-   checked (theme, years, official Ramsar Site numbers, one value per year) and
-   either published straight away or rejected with a list of problems.
+2. **Uploading:** *Upload dataset* takes one CSV or JSON file per climate
+   theme. A CSV has one row per site and year (`ramsar_site_id`, `year`, then
+   one `key (unit)` column per indicator), the same layout as the CSV download
+   on the public Datasets page; JSON follows `frontend/data/climate/README.md`.
+   The file is checked (theme, years, official Ramsar Site numbers, one value
+   per year) and either published straight away or rejected with a list of
+   problems. **A published file shows on the public pages at once: no rebuild
+   or redeploy.** It is stored in the database and served by
+   `GET /api/v1/climate/{theme}`, which the site reads.
 3. **History and rollback:** *Datasets* lists every upload, including rejected
    ones. Any valid version can be published again, which is also how you roll
    back; *Unpublish* returns a theme page to "dataset not yet loaded".
@@ -111,9 +116,15 @@ before deploying; the backend refuses to start in production without one.
 
 **Running it locally without Docker:** `backend/.env` can use
 `DATABASE_URL=sqlite:///./dev.db` (accounts and dataset history only). Start
-the backend (`uvicorn app.main:app --reload`) and the frontend (`npm run dev`);
-published files are written to `frontend/data/climate/`, which the site reads
-directly.
+the backend (`uvicorn app.main:app --reload`) and the frontend (`npm run dev`).
+On first start the backend publishes the bundled `frontend/data/climate/*.json`
+for each theme that has no upload yet; if the backend is down, the site falls
+back to those bundled files.
+
+## Deployment
+
+Frontend on Vercel, backend and database on Render (`render.yaml`). Step by
+step, including the environment variables for each: `docs/deployment.md`.
 
 ## Environment variables
 
@@ -130,11 +141,13 @@ deploying. Never commit real secrets. Notably:
 - `JWT_SECRET`: replace the development placeholder before deploying.
 - `INITIAL_ADMIN_USERNAME` / `INITIAL_ADMIN_PASSWORD`: first administrator
   (created only while there are no users; must be changed at first sign-in).
-- `CLIMATE_PUBLISH_DIR` (backend) and `CLIMATE_DATA_DIR` (frontend): must
-  point at the same folder so published datasets appear on the site. Docker
-  Compose shares it as the `climate_data` volume.
-- `API_URL` (frontend): server-side backend address (`http://backend:8000` in
-  Docker).
+- `API_URL` / `NEXT_PUBLIC_API_URL` (frontend): the backend's address, for
+  server-side and browser calls (`http://backend:8000` server-side in Docker).
+  Without them the site looks for `http://localhost:8000`.
+- `CORS_ORIGINS` (backend): JSON list of the site origins allowed to call the
+  API from the browser (water-quality maps and charts).
+- `RESULT_CACHE_BACKEND` (backend): `database` keeps water-quality results
+  across restarts (used on Render).
 
 ## Tech stack
 

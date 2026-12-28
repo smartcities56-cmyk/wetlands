@@ -52,11 +52,14 @@ export default async function DatasetsPage() {
   // Rendered per request: datasets can be published at any time from the admin area.
   await connection();
   const sites = getRamsarSites();
-  const climate = climateThemeOrder.map((key) => ({
+  const [climateData, waterQuality] = await Promise.all([
+    Promise.all(climateThemeOrder.map((key) => getClimateDataset(key))),
+    getWaterQualityPageData(),
+  ]);
+  const climate = climateThemeOrder.map((key, i) => ({
     theme: climateThemeDefs[key],
-    data: getClimateDataset(key),
+    data: climateData[i],
   }));
-  const waterQuality = await getWaterQualityPageData();
   const bySource = new Map<string, number>();
   for (const site of waterQuality.sites) {
     if (site.analysisSource) {

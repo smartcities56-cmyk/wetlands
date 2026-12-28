@@ -30,7 +30,30 @@ export default async function UploadDatasetPage({
       </div>
 
       <aside className="h-fit space-y-3 rounded-sm border border-border bg-muted p-5 text-sm">
-        <h2 className="font-semibold text-foreground">File checklist</h2>
+        <h2 className="font-semibold text-foreground">CSV file</h2>
+        <p className="text-foreground/85">
+          One row per site and year, one column per indicator, the same layout as the CSV download
+          on the public Datasets page:
+        </p>
+        <pre className="overflow-x-auto rounded-sm border border-border bg-card p-2 text-[11px] leading-snug">
+          {`ramsar_site_id,year,hw_days (days/year)
+2441,2024,9
+2441,2025,
+229,2024,4`}
+        </pre>
+        <ul className="list-disc space-y-1.5 pl-5 text-foreground/85">
+          <li>
+            <code className="text-xs">ramsar_site_id</code> and{" "}
+            <code className="text-xs">year</code> columns are required; site name and state columns
+            are ignored
+          </li>
+          <li>
+            Indicator columns as <code className="text-xs">key (unit)</code>; the unit can be left
+            out for a key the published version already has
+          </li>
+          <li>Leave a cell empty for a missing value, not 0</li>
+        </ul>
+        <h2 className="border-t border-border pt-3 font-semibold text-foreground">JSON file</h2>
         <ul className="list-disc space-y-1.5 pl-5 text-foreground/85">
           <li>
             JSON with <code className="text-xs">theme</code>,{" "}
@@ -49,8 +72,9 @@ export default async function UploadDatasetPage({
           <li>Definitions and reference period as shown on the theme page</li>
         </ul>
         <p className="border-t border-border pt-3 text-xs text-muted-foreground">
-          The full format, with the agreed indicator definitions, is in{" "}
-          <code>frontend/data/climate/README.md</code> in the project repository.
+          A published file shows on the public pages straight away. The full format, with the agreed
+          indicator definitions, is in <code>frontend/data/climate/README.md</code> in the project
+          repository.
         </p>
       </aside>
     </div>

@@ -22,7 +22,7 @@ export async function ClimateThemePage({
 }) {
   const theme = climateThemeDefs[themeKey];
   const sites = getSitePoints();
-  const { site } = await searchParams;
+  const [{ site }, dataset] = await Promise.all([searchParams, getClimateDataset(themeKey)]);
   const siteId =
     typeof site === "string" && sites.some((s) => s.id === Number(site)) ? Number(site) : null;
 
@@ -56,12 +56,7 @@ export async function ClimateThemePage({
         </nav>
       </PageHeader>
       <PageContainer className="section-y">
-        <ClimateThemeView
-          theme={theme}
-          sites={sites}
-          dataset={getClimateDataset(themeKey)}
-          initialSiteId={siteId}
-        />
+        <ClimateThemeView theme={theme} sites={sites} dataset={dataset} initialSiteId={siteId} />
       </PageContainer>
     </>
   );

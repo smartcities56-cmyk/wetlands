@@ -117,11 +117,14 @@ def test_rejected_credentials():
 
 def test_rate_limit_backs_off_then_gives_up():
     sleeps: list[float] = []
-    fake = FakeCdse([httpx.Response(429, headers={"Retry-After": "3"})] * 3)
+    # Sentinel Hub's Retry-After is in milliseconds.
+    # It keeps its turn for up to 180 s of requested waits (here 3 s each).
+    fake = FakeCdse([httpx.Response(429, headers={"Retry-After": "3000"})] * 100)
     client = CopernicusClient(_settings(), transport=httpx.MockTransport(fake), sleep=sleeps.append)
     with pytest.raises(CopernicusRateLimited) as exc_info:
         client.post(API_URL, {})
-    assert sleeps == [3.0, 3.0]
+    assert 52 <= len(sleeps) <= 61
+    assert all(2.9 <= s <= 3.5 for s in sleeps)
     assert exc_info.value.retry_after == 3.0
 
 

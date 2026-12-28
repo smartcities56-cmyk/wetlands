@@ -202,7 +202,9 @@ def test_copernicus_503_is_unavailable_not_rate_limit_and_bounded(api, roi_file)
     # at most twice (3 calls, 2 waits), so retries stay bounded per request.
     stats_calls = [c for c in calls if "statistics" in c.url.path]
     catalog_calls = [c for c in calls if "catalog" in c.url.path]
-    assert len(stats_calls) == 3 and len(catalog_calls) == 3 and len(sleeps) == 4
+    # The shared cooldown can add a wait before a request's next attempt.
+    assert len(stats_calls) == 3 and len(catalog_calls) == 3 and 4 <= len(sleeps) <= 6
+    assert all(s <= 8.5 for s in sleeps)
 
 
 def test_rate_limited_bounded_with_retry_after(api, roi_file):
@@ -211,7 +213,8 @@ def test_rate_limited_bounded_with_retry_after(api, roi_file):
 
     def handler(request):
         calls.append(request)
-        return httpx.Response(429, headers={"Retry-After": "7"})
+        # Sentinel Hub's Retry-After is in milliseconds.
+        return httpx.Response(429, headers={"Retry-After": "7000"})
 
     _use(handler, sleeps)
     response = api.get("/api/v1/water-quality/229/NDWI/timeseries?start=2024-01-01&end=2024-02-01")
@@ -219,7 +222,10 @@ def test_rate_limited_bounded_with_retry_after(api, roi_file):
     assert response.headers["retry-after"] == "7"
     assert response.json()["detail"]["code"] == "copernicus_rate_limited"
     stats_calls = [c for c in calls if "statistics" in c.url.path]
-    assert len(stats_calls) == 3 and len(calls) == 6 and sleeps == [7.0] * 4
+    # Each request waits its turn for up to 180 s of requested waits (7 s each,
+    # with jitter): bounded, about 25 attempts per request.
+    assert 20 <= len(stats_calls) <= 27 and len(calls) <= 54
+    assert all(s <= 7.6 for s in sleeps) and max(sleeps) >= 7.0
 
 
 def test_network_failure(api, roi_file):

@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Climate Monitoring" };
 export default async function ClimatePage() {
   // Rendered per request: datasets can be published at any time from the admin area.
   await connection();
-  const status = getClimateStatus();
+  const status = await getClimateStatus();
   const { siteCount } = getRamsarSummary();
 
   return (

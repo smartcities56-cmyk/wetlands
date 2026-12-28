@@ -11,6 +11,8 @@ Backend (RESULT_CACHE_BACKEND):
 - "auto"   Redis at REDIS_URL if it answers, otherwise an in-process cache;
 - "redis"  Redis only (falls back to no caching if unreachable);
 - "memory" in-process LRU, bounded by RESULT_CACHE_MAX_MEMORY_MB;
+- "database" the in-process cache in front of the analysis_results table, so
+           results survive restarts (hosting that sleeps or redeploys);
 - "off"    no caching.
 The in-process cache is per worker process and is lost on restart.
 """
@@ -21,6 +23,7 @@ import logging
 import threading
 import time
 from collections import OrderedDict
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from typing import Any, Protocol
 
@@ -130,6 +133,74 @@ class RedisCache:
             logger.warning("Result cache clear failed.")
 
 
+class DatabaseCache:
+    """Results in the analysis_results table, behind the in-process cache."""
+
+    backend = "database"
+
+    def __init__(self, memory: "MemoryCache") -> None:
+        self._memory = memory
+
+    def get(self, key: str) -> bytes | None:
+        value = self._memory.get(key)
+        if value is not None:
+            return value
+        try:
+            from app.db.session import SessionLocal
+            from app.models.analysis_result import AnalysisResult
+
+            with SessionLocal() as db:
+                row = db.get(AnalysisResult, key)
+                if row is None:
+                    return None
+                expires = row.expires_at
+                if expires.tzinfo is None:  # SQLite returns naive datetimes
+                    expires = expires.replace(tzinfo=UTC)
+                if expires <= datetime.now(UTC):
+                    return None
+                value = row.value
+                ttl = int((expires - datetime.now(UTC)).total_seconds())
+        except Exception:  # noqa: BLE001 - a cache failure must never break an analysis
+            logger.warning("Result cache read failed; continuing without cache.", exc_info=True)
+            return None
+        self._memory.set(key, value, max(ttl, 1))
+        return value
+
+    def set(self, key: str, value: bytes, ttl_seconds: int) -> None:
+        self._memory.set(key, value, ttl_seconds)
+        try:
+            from sqlalchemy import delete
+
+            from app.db.session import SessionLocal
+            from app.models.analysis_result import AnalysisResult
+
+            now = datetime.now(UTC)
+            with SessionLocal() as db:
+                db.execute(delete(AnalysisResult).where(AnalysisResult.expires_at <= now))
+                db.merge(
+                    AnalysisResult(
+                        key=key, value=value, expires_at=now + timedelta(seconds=ttl_seconds)
+                    )
+                )
+                db.commit()
+        except Exception:  # noqa: BLE001
+            logger.warning("Result cache write failed; result not cached.", exc_info=True)
+
+    def clear(self) -> None:
+        self._memory.clear()
+        try:
+            from sqlalchemy import delete
+
+            from app.db.session import SessionLocal
+            from app.models.analysis_result import AnalysisResult
+
+            with SessionLocal() as db:
+                db.execute(delete(AnalysisResult))
+                db.commit()
+        except Exception:  # noqa: BLE001
+            logger.warning("Result cache clear failed.")
+
+
 def _redis_or_none() -> RedisCache | None:
     try:
         import redis
@@ -151,6 +222,9 @@ def get_result_cache() -> ResultCache:
         return NullCache()
     if mode == "memory":
         return memory
+    if mode == "database":
+        logger.info("Result cache: database.")
+        return DatabaseCache(memory)
     redis_cache = _redis_or_none()
     if redis_cache is not None:
         logger.info("Result cache: Redis.")

@@ -23,8 +23,8 @@ function csv(rows: (string | number | null | undefined)[][]): string {
 }
 
 /** One row per site and year, one column per indicator; empty cell = no value. */
-function climateCsv(theme: ClimateThemeKey): string | null {
-  const data = getClimateDataset(theme);
+async function climateCsv(theme: ClimateThemeKey): Promise<string | null> {
+  const data = await getClimateDataset(theme);
   if (!data) return null;
   const sites = getRamsarSites();
   const header = [
@@ -74,7 +74,7 @@ function ramsarSites(format: DownloadFormat): string {
   ]);
 }
 
-export function getDownload(name: string, format: string): Download | null {
+export async function getDownload(name: string, format: string): Promise<Download | null> {
   if (format !== "csv" && format !== "json") return null;
   const filename = `${name}.${format}`;
   if (name === "ramsar-sites") {
@@ -83,11 +83,11 @@ export function getDownload(name: string, format: string): Download | null {
   if (!(name in climateThemeDefs)) return null;
   const theme = name as ClimateThemeKey;
   if (format === "json") {
-    const data = getClimateDataset(theme);
+    const data = await getClimateDataset(theme);
     return data
       ? { body: JSON.stringify(data) + "\n", contentType: CONTENT_TYPE.json, filename }
       : null;
   }
-  const body = climateCsv(theme);
+  const body = await climateCsv(theme);
   return body ? { body, contentType: CONTENT_TYPE.csv, filename } : null;
 }

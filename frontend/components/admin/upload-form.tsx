@@ -93,17 +93,61 @@ export function UploadForm({
         </div>
         <div>
           <label htmlFor="file" className={labelClass}>
-            Dataset file (.json, up to 25 MB)
+            Dataset file (.csv or .json, up to 25 MB)
           </label>
           <input
             id="file"
             name="file"
             type="file"
-            accept=".json,application/json"
+            accept=".csv,text/csv,.json,application/json"
             required
             className="mt-1 block w-full text-sm text-foreground file:mr-3 file:h-10 file:cursor-pointer file:rounded-sm file:border file:border-border file:bg-muted file:px-3 file:text-sm file:font-medium file:text-foreground hover:file:border-primary"
           />
         </div>
+        <fieldset className="space-y-3 rounded-sm border border-border p-4">
+          <legend className="px-1 text-sm font-semibold text-foreground">
+            For CSV files{" "}
+            <span className="font-normal text-muted-foreground">
+              (optional: left empty, these are kept from the version now published)
+            </span>
+          </legend>
+          <div>
+            <label htmlFor="source" className={labelClass}>
+              Data source
+            </label>
+            <input
+              id="source"
+              name="source"
+              maxLength={1000}
+              placeholder="e.g. IMD gridded daily temperature, outputs supplied by the project team"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label htmlFor="baseline" className={labelClass}>
+              Baseline / reference period
+            </label>
+            <input
+              id="baseline"
+              name="baseline"
+              maxLength={500}
+              placeholder="e.g. 1991–2020"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label htmlFor="method" className={labelClass}>
+              Method note
+            </label>
+            <textarea
+              id="method"
+              name="method"
+              rows={2}
+              maxLength={4000}
+              className={`${inputClass} h-auto py-2`}
+            />
+          </div>
+        </fieldset>
         <div>
           <label htmlFor="description" className={labelClass}>
             Note <span className="font-normal text-muted-foreground">(optional)</span>

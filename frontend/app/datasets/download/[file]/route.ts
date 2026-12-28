@@ -8,7 +8,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/datasets/downlo
   await connection();
   const { file } = await ctx.params;
   const dot = file.lastIndexOf(".");
-  const download = dot > 0 ? getDownload(file.slice(0, dot), file.slice(dot + 1)) : null;
+  const download = dot > 0 ? await getDownload(file.slice(0, dot), file.slice(dot + 1)) : null;
   if (!download) {
     return new Response("Dataset not found.", { status: 404 });
   }

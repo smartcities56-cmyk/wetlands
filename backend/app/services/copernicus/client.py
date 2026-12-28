@@ -6,6 +6,8 @@ exposed to the frontend. All Sentinel Hub calls go through `post`, which adds
 the bearer token, refreshes it once on 401 and backs off on rate limiting.
 """
 
+import random
+import threading
 import time
 from collections.abc import Callable
 from functools import lru_cache
@@ -23,8 +25,13 @@ from app.services.copernicus.errors import (
     CopernicusUnavailable,
 )
 
-_MAX_RATE_LIMIT_RETRIES = 2
-_MAX_BACKOFF_SECONDS = 10.0
+# Sentinel Hub limits processing units per minute; on a free account a time
+# series (dozens of Statistical API requests) runs into it and has to queue.
+# A 429 means "wait your turn", so it is retried until the waits Sentinel Hub
+# asked for add up to this much per request.
+_RATE_LIMIT_BUDGET_SECONDS = 180.0
+_MAX_UNAVAILABLE_RETRIES = 2
+_MAX_BACKOFF_SECONDS = 15.0
 
 
 class CopernicusClient:
@@ -38,6 +45,10 @@ class CopernicusClient:
         self._sleep = sleep
         self._http = httpx.Client(timeout=config.COPERNICUS_TIMEOUT_SECONDS, transport=transport)
         self._tokens: TokenProvider | None = None
+        # Shared by all threads: after a 429, every request waits until this
+        # moment, instead of each one hitting the limit again on its own.
+        self._cooldown_lock = threading.Lock()
+        self._not_before = 0.0
         if config.COPERNICUS_CLIENT_ID and config.COPERNICUS_CLIENT_SECRET:
             self._tokens = TokenProvider(
                 self._http,
@@ -59,7 +70,11 @@ class CopernicusClient:
 
         refreshed = False
         rate_limit_retries = 0
+        waited = 0.0
         while True:
+            delay = self._not_before - time.monotonic()
+            if delay > 0:
+                self._sleep(delay)
             headers = {"Authorization": f"Bearer {self._tokens.get_token()}", "Accept": accept}
             try:
                 response = self._http.post(url, json=body, headers=headers)
@@ -74,14 +89,25 @@ class CopernicusClient:
                 continue
             if response.status_code in (429, 503):
                 retry_after = _retry_after(response)
-                if rate_limit_retries >= _MAX_RATE_LIMIT_RETRIES:
+                # A rate limit clears within the minute; an outage does not, so
+                # 503 gives up sooner.
+                if response.status_code == 429:
+                    give_up = waited >= _RATE_LIMIT_BUDGET_SECONDS
+                else:
+                    give_up = rate_limit_retries >= _MAX_UNAVAILABLE_RETRIES
+                if give_up:
                     if response.status_code == 503:
                         raise CopernicusUnavailable("Sentinel Hub is temporarily unavailable.")
                     raise CopernicusRateLimited(
                         "Sentinel Hub rate limit or processing quota reached.", retry_after
                     )
                 rate_limit_retries += 1
-                self._sleep(min(retry_after or 2.0**rate_limit_retries, _MAX_BACKOFF_SECONDS))
+                wait = retry_after if retry_after is not None else 2.0 ** min(rate_limit_retries, 4)
+                # Jitter, so parallel requests do not all retry at the same moment.
+                wait = min(wait, _MAX_BACKOFF_SECONDS) + random.uniform(0, 0.5)
+                waited += wait
+                with self._cooldown_lock:
+                    self._not_before = max(self._not_before, time.monotonic() + wait)
                 continue
             if response.status_code >= 400:
                 raise CopernicusRequestError(response.status_code, _error_message(response))
@@ -101,9 +127,11 @@ class CopernicusClient:
 
 
 def _retry_after(response: httpx.Response) -> float | None:
+    """Seconds to wait. Sentinel Hub sends Retry-After in milliseconds (e.g.
+    "2788"), unlike the HTTP standard's seconds."""
     value = response.headers.get("Retry-After")
     try:
-        return float(value) if value is not None else None
+        return float(value) / 1000.0 if value is not None else None
     except ValueError:
         return None
 

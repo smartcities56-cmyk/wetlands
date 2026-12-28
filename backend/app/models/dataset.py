@@ -2,8 +2,18 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import JSON, BigInteger, DateTime, Enum, ForeignKey, String, Text, Uuid
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    DateTime,
+    Enum,
+    ForeignKey,
+    LargeBinary,
+    String,
+    Text,
+    Uuid,
+)
+from sqlalchemy.orm import Mapped, deferred, mapped_column
 
 from app.db.base import Base, TimestampMixin
 
@@ -54,6 +64,10 @@ class Dataset(Base, TimestampMixin):
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     storage_key: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    # The dataset as the portal serves it (JSON; a CSV upload is converted).
+    # Kept in the database so publishing needs no shared or persistent disk:
+    # the portal reads it from GET /climate/{theme}. Loaded only when needed.
+    content: Mapped[bytes | None] = deferred(mapped_column(LargeBinary, nullable=True))
     # Validation messages (list of strings) when status is FAILED.
     validation_errors: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     # Short description of a valid file: years, metrics, site count, source.

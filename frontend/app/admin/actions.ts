@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { BackendError, backendFetch } from "@/lib/api/backend";
@@ -12,6 +12,7 @@ import {
   setSession,
   type TokenResponse,
 } from "@/lib/auth/session";
+import { CLIMATE_CACHE_TAG } from "@/lib/data/climate";
 
 export type FormState =
   | {
@@ -31,6 +32,9 @@ function messages(error: unknown): string[] {
 
 /** Pages whose content depends on published climate datasets. */
 function revalidateClimatePages() {
+  // The published datasets are fetched from the backend with this cache tag;
+  // expiring it makes the next page view show the new version.
+  updateTag(CLIMATE_CACHE_TAG);
   revalidatePath("/", "layout");
 }
 
@@ -94,13 +98,17 @@ export async function uploadClimateDatasetAction(
   const { token } = await requireAdmin();
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0)
-    return { error: "Choose a .json file to upload." };
+    return { error: "Choose a .csv or .json file to upload." };
 
   const body = new FormData();
   body.set("theme", String(formData.get("theme") ?? ""));
   body.set("publish", formData.get("publish") === "on" ? "true" : "false");
   const description = String(formData.get("description") ?? "").trim();
   if (description) body.set("description", description);
+  for (const field of ["source", "baseline", "method"]) {
+    const value = String(formData.get(field) ?? "").trim();
+    if (value) body.set(field, value);
+  }
   body.set("file", file, file.name);
 
   try {

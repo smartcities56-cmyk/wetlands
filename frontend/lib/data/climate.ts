@@ -1,15 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { cache } from "react";
 import { z } from "zod";
 
+import { serverEnv } from "@/config/env";
 import { getRamsarSites } from "@/lib/data/ramsar";
 
 /**
  * Climate indicator datasets are supplied by the project team as JSON files
  * in data/climate/<theme>.json (format: data/climate/README.md). Nothing is
  * computed or estimated here; a missing file means the theme shows its
- * "dataset not loaded" state. Files are validated at build time.
+ * "dataset not loaded" state. Administrators publish them from the admin
+ * portal; the backend serves the published version.
  */
 
 export type ClimateThemeKey =
@@ -123,41 +126,45 @@ const datasetSchema = z.object({
 export type ClimateDataset = z.infer<typeof datasetSchema>;
 export type ClimateMetric = ClimateDataset["metrics"][number];
 
-// CLIMATE_DATA_DIR lets a deployment (or the backend pipeline) supply the
-// files from elsewhere; defaults to the repository's data/climate folder.
+// Bundled copies of the datasets: used when the backend cannot be reached, so
+// the climate pages never break. CLIMATE_DATA_DIR overrides the folder.
 const CLIMATE_DIR = process.env.CLIMATE_DATA_DIR || path.join(process.cwd(), "data", "climate");
 
-/** Loads and validates data/climate/<theme>.json, or returns null if absent. */
-export function getClimateDataset(theme: ClimateThemeKey): ClimateDataset | null {
-  const file = path.join(CLIMATE_DIR, `${theme}.json`);
-  if (!fs.existsSync(file)) return null;
+/** Cache tag of the published datasets; admin publish actions revalidate it. */
+export const CLIMATE_CACHE_TAG = "climate-datasets";
+// Pages are cached and refreshed at most this often, or at once on publish.
+const REVALIDATE_SECONDS = 300;
+// A sleeping free-tier backend can take ~1 min to wake; don't hang a page on it.
+const BACKEND_TIMEOUT_MS = 25_000;
 
-  const parsed = datasetSchema.safeParse(JSON.parse(fs.readFileSync(file, "utf8")));
+/** Validates a dataset against the format; throws with a readable message. */
+function checkDataset(raw: unknown, theme: ClimateThemeKey, where: string): ClimateDataset {
+  const parsed = datasetSchema.safeParse(raw);
   if (!parsed.success) {
-    throw new Error(`Invalid climate dataset ${file}:\n${z.prettifyError(parsed.error)}`);
+    throw new Error(`Invalid climate dataset ${where}:\n${z.prettifyError(parsed.error)}`);
   }
   const data = parsed.data;
   if (data.theme !== theme) {
-    throw new Error(`${file} declares theme "${data.theme}", expected "${theme}"`);
+    throw new Error(`${where} declares theme "${data.theme}", expected "${theme}"`);
   }
 
   if (data.years.some((year, i) => i > 0 && year <= data.years[i - 1])) {
-    throw new Error(`${file}: "years" must be in increasing order without repeats`);
+    throw new Error(`${where}: "years" must be in increasing order without repeats`);
   }
   const keys = data.metrics.map((m) => m.key);
   if (new Set(keys).size !== keys.length) {
-    throw new Error(`${file}: metric keys must be unique`);
+    throw new Error(`${where}: metric keys must be unique`);
   }
 
   const knownIds = new Set(getRamsarSites().map((s) => String(s.id)));
   for (const metric of data.metrics) {
     for (const [siteId, series] of Object.entries(metric.values)) {
       if (!knownIds.has(siteId)) {
-        throw new Error(`${file}: metric "${metric.key}" has unknown Ramsar Site ${siteId}`);
+        throw new Error(`${where}: metric "${metric.key}" has unknown Ramsar Site ${siteId}`);
       }
       if (series.length !== data.years.length) {
         throw new Error(
-          `${file}: metric "${metric.key}", site ${siteId} has ${series.length} values for ${data.years.length} years`,
+          `${where}: metric "${metric.key}", site ${siteId} has ${series.length} values for ${data.years.length} years`,
         );
       }
     }
@@ -165,9 +172,42 @@ export function getClimateDataset(theme: ClimateThemeKey): ClimateDataset | null
   return data;
 }
 
-export function getClimateStatus() {
-  return climateThemeOrder.map((key) => {
-    const data = getClimateDataset(key);
+/** The bundled data/climate/<theme>.json, or null if absent. */
+function getBundledDataset(theme: ClimateThemeKey): ClimateDataset | null {
+  const file = path.join(CLIMATE_DIR, `${theme}.json`);
+  if (!fs.existsSync(file)) return null;
+  return checkDataset(JSON.parse(fs.readFileSync(file, "utf8")), theme, file);
+}
+
+/**
+ * The dataset published for `theme` by the portal administrators (backend
+ * GET /climate/{theme}), or null when none is published. A file an admin
+ * publishes shows on the site at once: no rebuild or redeploy. If the backend
+ * cannot be reached, the bundled copy is shown instead.
+ */
+export const getClimateDataset = cache(
+  async (theme: ClimateThemeKey): Promise<ClimateDataset | null> => {
+    const url = `${serverEnv.apiUrl}/api/v1/climate/${theme}`;
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: "application/json" },
+        next: { revalidate: REVALIDATE_SECONDS, tags: [CLIMATE_CACHE_TAG] },
+        signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
+      });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return checkDataset(await response.json(), theme, url);
+    } catch (error) {
+      console.warn(`Climate dataset ${theme}: backend unavailable, using bundled copy.`, error);
+      return getBundledDataset(theme);
+    }
+  },
+);
+
+export async function getClimateStatus() {
+  const datasets = await Promise.all(climateThemeOrder.map((key) => getClimateDataset(key)));
+  return climateThemeOrder.map((key, i) => {
+    const data = datasets[i];
     return {
       theme: climateThemeDefs[key],
       loaded: data !== null,

@@ -47,7 +47,7 @@ export default async function AnalysisPage() {
     (group) => sites.filter((s) => group in s.wetlandTypes).length,
   );
 
-  const climate = getClimateStatus();
+  const climate = await getClimateStatus();
   const busiest = yearAxis[perYearValues.indexOf(Math.max(...perYearValues))];
 
   return (

@@ -131,8 +131,14 @@ function LoadingState({ message }: { message: string }) {
       role="status"
       className="flex items-center gap-2 rounded-sm border border-dashed border-input bg-muted px-4 py-6 text-sm text-muted-foreground"
     >
-      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-      {message}
+      <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+      <span>
+        {message}
+        <span className="mt-1 block text-xs">
+          The first analysis of a site and index can take 2–3 minutes; after that it loads from the
+          cache.
+        </span>
+      </span>
     </div>
   );
 }
