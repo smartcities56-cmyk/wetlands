@@ -21,6 +21,10 @@ export type AdminDataset = {
     years: [number, number] | null;
     metrics: { key: string; label: string; unit: string }[];
     siteCount: number;
+    /** Set when the file was added to the published dataset. */
+    mode?: "add";
+    addedYears?: number[];
+    updatedYears?: number[];
   } | null;
   published_at: string | null;
   created_at: string;

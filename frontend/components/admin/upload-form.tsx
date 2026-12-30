@@ -44,6 +44,17 @@ export function UploadForm({
               : `Valid, not published: ${dataset.name}`
           }
         >
+          {dataset.summary?.mode === "add" ? (
+            <p className="mt-0.5 font-medium">
+              {dataset.summary.addedYears?.length
+                ? `Added ${dataset.summary.addedYears.join(", ")}`
+                : "No new years"}
+              {dataset.summary.updatedYears?.length
+                ? `; updated values for ${dataset.summary.updatedYears.join(", ")}`
+                : ""}
+              . The dataset now covers:
+            </p>
+          ) : null}
           {dataset.summary ? (
             <p className="mt-0.5">
               {dataset.summary.years
@@ -91,6 +102,41 @@ export function UploadForm({
             ))}
           </select>
         </div>
+        <fieldset>
+          <legend className={labelClass}>What does the file contain?</legend>
+          <div className="mt-2 space-y-2">
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="radio"
+                name="mode"
+                value="add"
+                defaultChecked
+                className="mt-0.5 size-4 accent-[#243b6c]"
+              />
+              <span>
+                <span className="font-semibold">New or corrected years only</span>
+                <span className="block text-muted-foreground">
+                  e.g. just 2026. Added to the data already published; earlier years are kept. An
+                  empty cell leaves the published value unchanged.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="radio"
+                name="mode"
+                value="replace"
+                className="mt-0.5 size-4 accent-[#243b6c]"
+              />
+              <span>
+                <span className="font-semibold">The complete dataset</span>
+                <span className="block text-muted-foreground">
+                  Replaces everything published for this theme with this file.
+                </span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
         <div>
           <label htmlFor="file" className={labelClass}>
             Dataset file (.csv or .json, up to 25 MB)

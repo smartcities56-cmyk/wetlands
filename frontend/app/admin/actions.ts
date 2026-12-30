@@ -103,6 +103,7 @@ export async function uploadClimateDatasetAction(
   const body = new FormData();
   body.set("theme", String(formData.get("theme") ?? ""));
   body.set("publish", formData.get("publish") === "on" ? "true" : "false");
+  body.set("mode", formData.get("mode") === "replace" ? "replace" : "add");
   const description = String(formData.get("description") ?? "").trim();
   if (description) body.set("description", description);
   for (const field of ["source", "baseline", "method"]) {

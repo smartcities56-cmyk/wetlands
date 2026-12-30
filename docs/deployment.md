@@ -54,8 +54,16 @@ is needed. After that, nothing needs redeploying for data.
 
 ## Publishing data (no redeploy)
 
-Admin → **Upload dataset** → choose the theme and a `.csv` or `.json` file →
-**Upload and validate**. A valid file is published and shown on the public
+Admin → **Upload dataset** → choose the theme, what the file contains, and a
+`.csv` or `.json` file → **Upload and validate**.
+
+- **New or corrected years only** (default): e.g. a file with just the 2026
+  rows. It is added to the data already published: earlier years are kept,
+  values for a site and year in the file replace the published ones, and an
+  empty cell leaves the published value unchanged.
+- **The complete dataset**: the file replaces everything published for the
+  theme.
+ A valid file is published and shown on the public
 theme, Analysis and Datasets pages straight away. Rejected files list their
 problems and change nothing. **Datasets** lists every version and can publish
 an older one (rollback) or unpublish.

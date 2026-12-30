@@ -4,7 +4,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
@@ -17,6 +17,7 @@ from app.schemas.dataset import ClimateThemeStatus, DatasetRead
 from app.services.datasets.climate import (
     CLIMATE_THEMES,
     csv_to_climate_json,
+    merge_climate_datasets,
     publish_climate_file,
     unpublish_climate_file,
     validate_climate_dataset,
@@ -148,9 +149,15 @@ def upload_climate_dataset(
     source: Annotated[str | None, Form(max_length=1000)] = None,
     baseline: Annotated[str | None, Form(max_length=500)] = None,
     method: Annotated[str | None, Form(max_length=4000)] = None,
+    mode: Annotated[Literal["add", "replace"], Form()] = "replace",
 ) -> DatasetRead:
     """Validates a climate indicator file (.json or .csv), stores it, and (by
     default) publishes it. The portal shows a published file at once.
+
+    mode "replace": the file is the whole dataset. mode "add": the file's
+    values are added to the published dataset (e.g. a file with only 2026),
+    new years appended and matching site-years updated; the result is stored
+    as a new version, so it can be rolled back like any other.
 
     Invalid files are recorded with status FAILED and their validation errors,
     so the upload history is a complete audit trail.
@@ -168,11 +175,12 @@ def upload_climate_dataset(
         )
 
     raw = _read_limited(file)
+    previous = _published_json(db, theme)
     if suffix == ".csv":
         converted = csv_to_climate_json(
             raw,
             theme,
-            previous=_published_json(db, theme),
+            previous=previous,
             source=source,
             baseline=baseline,
             method=method,
@@ -188,9 +196,22 @@ def upload_climate_dataset(
         fmt = DatasetFormat.JSON
     ok = not errors
 
+    added = mode == "add" and ok and previous is not None and content is not None
+    if added and previous is not None and content is not None:
+        new = json.loads(content)
+        merged = merge_climate_datasets(previous, new)
+        content = json.dumps(merged, ensure_ascii=False).encode("utf-8")
+        checked = validate_climate_dataset(content, theme)
+        errors, summary, ok = checked.errors, checked.summary, checked.ok
+        if summary is not None:
+            summary["mode"] = "add"
+            summary["addedYears"] = sorted(set(new["years"]) - set(previous["years"]))
+            summary["updatedYears"] = sorted(set(new["years"]) & set(previous["years"]))
+
     dataset = Dataset(
         id=uuid.uuid4(),
-        name=f"{CLIMATE_THEMES[theme]}: {filename}",
+        name=f"{CLIMATE_THEMES[theme]}: {filename}"
+        + (" (added to published data)" if added else ""),
         description=(description or "").strip() or None,
         kind=DatasetKind.CLIMATE_INDICATOR,
         theme=theme,

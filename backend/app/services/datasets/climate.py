@@ -382,3 +382,67 @@ def csv_to_climate_json(
     if not errors:
         out.content = json.dumps(dataset, ensure_ascii=False).encode("utf-8")
     return out
+
+
+# --- Adding years to the published dataset ----------------------------------
+
+
+def merge_climate_datasets(previous: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
+    """The published dataset with the new file's values added on top.
+
+    Used to add years (e.g. 2026) without re-uploading the whole record:
+    - years are the union of both, in order;
+    - a value in the new file sets that site and year (new or corrected);
+      an empty value (null) in the new file leaves the published value as is;
+    - metrics and sites only in one of the two are kept, with null where the
+      other has no value;
+    - source, baseline and method come from the new file (a CSV upload takes
+      them from the published version unless typed in the upload form).
+    Both inputs must already be valid datasets for the same theme.
+    """
+    years: list[int] = sorted(set(previous["years"]) | set(new["years"]))
+    position = {year: i for i, year in enumerate(years)}
+
+    def series_by_year(
+        dataset: dict[str, Any], metric: dict[str, Any]
+    ) -> dict[str, dict[int, Any]]:
+        return {
+            site: dict(zip(dataset["years"], values, strict=True))
+            for site, values in metric["values"].items()
+        }
+
+    old_metrics = {m["key"]: m for m in previous["metrics"]}
+    new_metrics = {m["key"]: m for m in new["metrics"]}
+    order = list(old_metrics) + [k for k in new_metrics if k not in old_metrics]
+
+    metrics = []
+    for key in order:
+        old, fresh = old_metrics.get(key), new_metrics.get(key)
+        base = {k: v for k, v in (fresh or old or {}).items() if k != "values"}
+        if old and fresh and "description" not in fresh and old.get("description"):
+            base["description"] = old["description"]
+        combined: dict[str, list[Any]] = {}
+        old_values = series_by_year(previous, old) if old else {}
+        new_values = series_by_year(new, fresh) if fresh else {}
+        for site in sorted(set(old_values) | set(new_values), key=int):
+            row: list[Any] = [None] * len(years)
+            for year, value in old_values.get(site, {}).items():
+                row[position[year]] = value
+            for year, value in new_values.get(site, {}).items():
+                if value is not None:
+                    row[position[year]] = value
+            combined[site] = row
+        metrics.append({**base, "values": combined})
+
+    merged: dict[str, Any] = {
+        "theme": new["theme"],
+        "source": new.get("source") or previous.get("source"),
+        "baseline": new.get("baseline") or previous.get("baseline"),
+        "updated": datetime.now(UTC).date().isoformat(),
+        "years": years,
+        "metrics": metrics,
+    }
+    method = new.get("method") or previous.get("method")
+    if method:
+        merged["method"] = method
+    return merged

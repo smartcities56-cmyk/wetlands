@@ -52,6 +52,10 @@ export default async function UploadDatasetPage({
             out for a key the published version already has
           </li>
           <li>Leave a cell empty for a missing value, not 0</li>
+          <li>
+            To add a new year, upload a file with only that year&apos;s rows and choose{" "}
+            <em>New or corrected years only</em>
+          </li>
         </ul>
         <h2 className="border-t border-border pt-3 font-semibold text-foreground">JSON file</h2>
         <ul className="list-disc space-y-1.5 pl-5 text-foreground/85">

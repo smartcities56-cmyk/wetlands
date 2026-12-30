@@ -127,3 +127,94 @@ def test_startup_migration_brings_a_database_to_head(tmp_path, monkeypatch):
     db = inspect(create_engine(url))
     assert "analysis_results" in db.get_table_names()
     assert "content" in {c["name"] for c in db.get_columns("datasets")}
+
+
+def test_csv_with_a_new_year_is_added_to_the_published_dataset(client):
+    token = ready_admin(client)
+    # Published: 2020-2021 for two sites.
+    upload(client, token, climate_file(source="Team outputs"))
+    # The admin uploads only the new year, plus a correction for 2021.
+    res = client.post(
+        "/api/v1/admin/datasets/climate",
+        data={"theme": "heat-waves", "publish": "true", "mode": "add"},
+        files={
+            "file": (
+                "heat-waves-2022.csv",
+                b"ramsar_site_id,year,hw_days\n2441,2022,6\n229,2022,4\n229,2021,9\n",
+                "text/csv",
+            )
+        },
+        headers=auth(token),
+    )
+    body = res.json()
+    assert body["status"] == "PUBLISHED", body
+    assert body["summary"]["addedYears"] == [2022]
+    assert body["summary"]["updatedYears"] == [2021]
+    assert body["summary"]["years"] == [2020, 2022]
+
+    data = client.get("/api/v1/climate/heat-waves").json()
+    assert data["years"] == [2020, 2021, 2022]
+    assert data["source"] == "Team outputs"
+    values = data["metrics"][0]["values"]
+    # 2441 kept its old values; 2021's null stays null (not in the new file).
+    assert values["2441"] == [3, None, 6]
+    # 229: 2021 corrected, 2022 added.
+    assert values["229"] == [1.5, 9, 4]
+
+
+def test_add_keeps_metrics_and_sites_missing_from_the_new_file(client):
+    from app.services.datasets.climate import merge_climate_datasets
+
+    previous = json.loads(climate_file())
+    previous["metrics"].append(
+        {"key": "hw_events", "label": "Events", "unit": "n", "values": {"2441": [1, 2]}}
+    )
+    new = json.loads(
+        climate_file(
+            years=[2022],
+            metrics=[
+                {
+                    "key": "hw_days",
+                    "label": "Heat-wave days",
+                    "unit": "days/year",
+                    "values": {"2534": [5], "2441": [None]},
+                }
+            ],
+        )
+    )
+    merged = merge_climate_datasets(previous, new)
+    assert merged["years"] == [2020, 2021, 2022]
+    days = next(m for m in merged["metrics"] if m["key"] == "hw_days")
+    events = next(m for m in merged["metrics"] if m["key"] == "hw_events")
+    assert days["values"] == {
+        "229": [1.5, 2, None],
+        "2441": [3, None, None],
+        "2534": [None, None, 5],
+    }
+    assert events["values"] == {"2441": [1, 2, None]}
+
+
+def test_add_with_nothing_published_publishes_the_file(client):
+    token = ready_admin(client)
+    res = client.post(
+        "/api/v1/admin/datasets/climate",
+        data={"theme": "heat-waves", "publish": "true", "mode": "add"},
+        files={"file": ("h.json", climate_file(), "application/json")},
+        headers=auth(token),
+    )
+    assert res.json()["status"] == "PUBLISHED"
+    assert client.get("/api/v1/climate/heat-waves").json()["years"] == [2020, 2021]
+
+
+def test_add_then_roll_back(client):
+    token = ready_admin(client)
+    first = upload(client, token, climate_file()).json()
+    client.post(
+        "/api/v1/admin/datasets/climate",
+        data={"theme": "heat-waves", "publish": "true", "mode": "add"},
+        files={"file": ("x.csv", b"ramsar_site_id,year,hw_days\n2441,2022,6\n", "text/csv")},
+        headers=auth(token),
+    )
+    assert client.get("/api/v1/climate/heat-waves").json()["years"] == [2020, 2021, 2022]
+    client.post(f"/api/v1/admin/datasets/{first['id']}/publish", headers=auth(token))
+    assert client.get("/api/v1/climate/heat-waves").json()["years"] == [2020, 2021]

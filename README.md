@@ -101,7 +101,9 @@ The admin area is at `/admin/login` (header link **Admin Login**).
    on the public Datasets page; JSON follows `frontend/data/climate/README.md`.
    The file is checked (theme, years, official Ramsar Site numbers, one value
    per year) and either published straight away or rejected with a list of
-   problems. **A published file shows on the public pages at once: no rebuild
+   problems. A file with only new years (e.g. 2026) can be added to the
+   published data instead of replacing it ("New or corrected years only").
+   **A published file shows on the public pages at once: no rebuild
    or redeploy.** It is stored in the database and served by
    `GET /api/v1/climate/{theme}`, which the site reads.
 3. **History and rollback:** *Datasets* lists every upload, including rejected
