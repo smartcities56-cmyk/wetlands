@@ -178,3 +178,15 @@ def test_republish_older_version_and_unpublish(client):
     res = client.post(f"/api/v1/admin/datasets/{first['id']}/unpublish", headers=auth(token))
     assert res.json()["status"] == "VALIDATED"
     assert not (PUBLISH_DIR / "heat-waves.json").exists()
+
+
+def test_reset_admin_password_tool(client):
+    from app.tools.reset_admin_password import reset_admin_password
+
+    ready_admin(client)  # password changed away from the initial one
+    for _ in range(3):  # LOGIN_MAX_ATTEMPTS in tests: locked
+        login(client, password="wrong")
+    assert reset_admin_password("admin", "admin@wetlands") == "reset"
+    res = login(client)
+    assert res.status_code == 200 and res.json()["must_change_password"] is True
+    assert reset_admin_password("second", "admin@wetlands") == "created"
